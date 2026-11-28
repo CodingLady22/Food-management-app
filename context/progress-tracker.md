@@ -6,9 +6,9 @@ Update this file after every completed feature. Any AI agent reading this should
 
 ## Current Status
 
-**Phase:** 1 — Foundation
-**Last completed:** 03 Auth API
-**Next:** 04 React Scaffold + Auth UI (read "Carry-overs for feature 04 and 14" under the Feature 03 decisions first)
+**Phase:** 2 — Inventory
+**Last completed:** 04 React Scaffold + Auth UI
+**Next:** 05 Items API (read "Carry-overs for feature 05" under the Feature 04 decisions first)
 
 ---
 
@@ -19,7 +19,7 @@ Update this file after every completed feature. Any AI agent reading this should
 - [x] 01 Repo Restructure + Server Scaffold
 - [x] 02 Models + Migration Decision
 - [x] 03 Auth API
-- [ ] 04 React Scaffold + Auth UI
+- [x] 04 React Scaffold + Auth UI
 
 ### Phase 2 — Inventory
 
@@ -153,6 +153,23 @@ Developer decision: add Vitest now, but **do not chase coverage**. Test only sec
 Setup: `vitest` 5 in `server` devDependencies; `npm test` (`vitest run`) and `npm run test:watch` in `server`; `server/vitest.config.ts` includes `src/**/*.test.ts`. `tsconfig.json` excludes tests so they never reach `dist`; `typecheck` now uses `tsconfig.test.json` so tests are still type-checked. CI runs `npm test -w server` after typecheck and build. This closes the "no test runner" open item from features 02 and 03 (model tests are still skipped by choice).
 
 **Gemini call shape:** confirmed — verify against the installed SDK at the start of feature 07, no action before then.
+
+### 2026-11-28 — Feature 04 decisions
+
+- **`isDemo` on `PublicUser`:** set server-side (`isDemoEmail()` in `config/demo.ts`, unit-tested). The client never hardcodes the Guest email. Both `types/api.ts` copies changed together.
+- **Auth state is the `me` query**, wrapped by `AuthContext`. Only a 401 means logged out. A failed background refetch keeps the signed-in user; with no known answer, an error shows Retry.
+- **Route guards:** `ProtectedRoute` redirects to `/login` only when unauthenticated. `GuestOnlyRoute` sends signed-in users from `/`, `/login`, `/signup` to `/dashboard` (it also performs the post-login/signup/demo redirect). If the session check itself fails, the public pages still render.
+- **Logout is a full page load to `/`** (`window.location.replace`), for all users. The first, in-app version was broken: the guards redirected back to `/dashboard`, and `queryClient.clear()` detached `AuthContext` from the cache, so the UI stayed signed in after the server had logged out. The reload also drops all cached user data. A failed logout shows an error toast.
+- **Navbar routes** `/fridge-chef`, `/recipes`, `/notes` (and `/dashboard`) are placeholder pages until their features.
+- **Forms** use client-side Zod mirroring the server schemas (minus the reserved Guest rules, which only the server knows). 400 `fields[]` show inline; other errors show as a form banner.
+- **Tokens:** `shadow-card` added to `ui-tokens.md` as a canonical token.
+- **Font loading left as is** (decision): Plus Jakarta Sans is loaded with `@import` in `index.css`, as `ui-rules.md` says. It can delay first render on a slow connection (seen on a weak network: the font request took about 5s). If it matters later, move it to `<link>` tags with preconnect in `index.html` and update `ui-rules.md`.
+- **No client test runner** (per the Vitest decision). Feature 04 was verified with a throwaway headless-Edge script (`playwright-core`, kept outside the repo): redirects both ways, signup/login/logout, all three demo buttons, 400/401/409/429 messages, Retry on a faked 500, and no horizontal scroll at 375px. Google Fonts were blocked in that run.
+
+#### Carry-overs for feature 05
+
+- **401 from data requests:** if any request returns 401 (expired session), the client should flip to logged out immediately (e.g. a global query/mutation error handler that sets the `me` cache to `null`). Today it is only noticed at the next `me` refetch.
+- `FreshnessPill` takes `daysLeft`; compute it on the server.
 
 ## Notes
 
