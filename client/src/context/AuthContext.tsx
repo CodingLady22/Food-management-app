@@ -17,7 +17,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }): JSX.Element
   if (me.data !== undefined) {
     // Known answer wins — a failed background refetch must not log a signed-in user out.
     state = me.data ? { status: "authenticated", user: me.data } : { status: "unauthenticated" };
-  } else if (me.isError) {
+  } else if (me.errorUpdateCount > 0) {
+    // Stay in "error" while refetching. With no data, a refetch resets the query to pending, and treating that
+    // as "loading" would unmount the page (wiping a half-filled form) and hide the Retrying state.
     state = { status: "error", retry: () => void me.refetch(), retrying: me.isFetching };
   } else {
     state = { status: "loading" };
