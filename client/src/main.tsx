@@ -7,7 +7,14 @@ import { ToastProvider } from "./components/Toast";
 import { AuthProvider } from "./context/AuthContext";
 import "./index.css";
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
+// networkMode "always": the default pauses requests while offline, leaving buttons stuck on "Logging in…" and
+// sending the request later. Let fetch fail instead, so the user sees "Can't reach the server".
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 30_000, retry: 1, networkMode: "always" },
+    mutations: { networkMode: "always" },
+  },
+});
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Root element not found");
