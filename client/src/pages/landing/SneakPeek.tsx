@@ -29,7 +29,19 @@ export const SneakPeek = (): JSX.Element => (
           </div>
         ))}
       </div>
-      <table className="mt-6 w-full text-left">
+      {/* Below 768px the table becomes stacked cards (ui-rules.md). */}
+      <ul className="mt-6 flex flex-col gap-3 md:hidden">
+        {items.map((i) => (
+          <li key={i.name} className="flex items-center justify-between rounded-lg border border-border p-3">
+            <div>
+              <p className="font-semibold">{i.name}</p>
+              <p className="text-xs text-text-muted">{i.qty}</p>
+            </div>
+            <FreshnessPill daysLeft={i.daysLeft} />
+          </li>
+        ))}
+      </ul>
+      <table className="mt-6 hidden w-full text-left md:table">
         <thead>
           <tr className="text-xs font-semibold text-text-secondary">
             <th className="py-2 font-semibold">Item</th>

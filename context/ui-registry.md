@@ -144,7 +144,7 @@ A `Card` with `w-full max-w-[420px] p-6`, centred on the cream page. Logo on top
 Files: `pages/landing/*`
 Last updated: 2026-11-15
 
-Hero is a `rounded-xl bg-mint` panel (`p-6 md:p-12`), headline `text-4xl md:text-5xl font-extrabold`. Feature cards are `Card` with a `h-11 w-11 rounded-lg` tinted icon square. Sneak-peek stat cards are `rounded-xl p-5` on `bg-mint`, `bg-cream-yellow` or `bg-peach`, with the number at `text-[28px] font-bold`. Table header is `text-xs font-semibold text-text-secondary` with `border-t border-border` row dividers.
+Hero is a `rounded-xl bg-mint` panel (`p-6 md:p-12`), headline `text-4xl md:text-5xl font-extrabold`. Feature cards are `Card` with a `h-11 w-11 rounded-lg` tinted icon square. Sneak-peek stat cards are `rounded-xl p-5` on `bg-mint`, `bg-cream-yellow` or `bg-peach`, with the number at `text-[28px] font-bold`. Table header is `text-xs font-semibold text-text-secondary` with `border-t border-border` row dividers. Below `md` the table is replaced by stacked rows: `rounded-lg border border-border p-3`, name `font-semibold`, quantity `text-xs text-text-muted`, pill on the right.
 
 **Pattern notes:** phone visual and sneak-peek use static sample data, labelled "Sample data" where shown. Icons are emoji (no icon library yet).
 
