@@ -26,7 +26,9 @@ const useSessionStarter = <TInput>(
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: (user) => {
+    onSuccess: async (user) => {
+      // A session check sent before the cookie existed may still be in flight; its late 401 must not win.
+      await queryClient.cancelQueries({ queryKey: keys.me });
       queryClient.setQueryData(keys.me, user);
     },
   });
