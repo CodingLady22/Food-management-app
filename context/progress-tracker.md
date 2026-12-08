@@ -166,6 +166,22 @@ Setup: `vitest` 5 in `server` devDependencies; `npm test` (`vitest run`) and `np
 - **Font loading left as is** (decision): Plus Jakarta Sans is loaded with `@import` in `index.css`, as `ui-rules.md` says. It can delay first render on a slow connection (seen on a weak network: the font request took about 5s). If it matters later, move it to `<link>` tags with preconnect in `index.html` and update `ui-rules.md`.
 - **No client test runner** (per the Vitest decision). Feature 04 was verified with a throwaway headless-Edge script (`playwright-core`, kept outside the repo): redirects both ways, signup/login/logout, all three demo buttons, 400/401/409/429 messages, Retry on a faked 500, and no horizontal scroll at 375px. Google Fonts were blocked in that run.
 
+#### `/code-review` outcome (2026-12-08): 9 findings, all fixed, one commit each
+
+1. **Demo banner:** "Create a free account" was redirected straight back to `/dashboard`. It now ends the demo session and opens `/signup` (`useLogout("/signup")`).
+2. **Failed session check:** a refetch reset the query to pending, which unmounted public pages (wiping typed input) and hid "Retrying…". `AuthContext` stays in `error` while `errorUpdateCount > 0` and there is no data.
+3. **Login race:** a late 401 from an older `me` request could undo a login. `me` requests are now cancelled before the new user is stored.
+4. **Offline:** TanStack's default paused requests, leaving buttons stuck and sending them later. `networkMode: "always"` for queries and mutations. **Keep this in mind for feature 05+ mutations: offline now means an immediate error, with no queueing.**
+5. Mobile nav no longer clips link focus rings.
+6. Profile dropdown: Escape returns focus to the trigger; it closes when focus leaves or the route changes.
+7. `apiFetch` rejects a 2xx that is not JSON with a typed error.
+8. Landing sample inventory stacks into cards below 768px.
+9. `NavItems` moved to its own file.
+
+Findings 1–8 were each reproduced with a failing browser check before the fix and pass after it (9 is a file move). Full run after the fixes: 30 checklist checks and 9 finding checks pass, 17 server tests pass.
+
+**Dependency:** Mongoose 8.24.8 → 8.24.13 (lockfile only) for two new high-severity advisories (GHSA-25v4-hrwm-qj9f, GHSA-xfcm-rmv3-crmq) that would have failed the CI audit step. The app used neither affected option. Reviewed at low effort: no findings.
+
 #### Carry-overs for feature 05
 
 - **401 from data requests:** if any request returns 401 (expired session), the client should flip to logged out immediately (e.g. a global query/mutation error handler that sets the `me` cache to `null`). Today it is only noticed at the next `me` refetch.
