@@ -32,10 +32,14 @@ export const apiFetch = async <T>(path: string, init: { method?: string; body?: 
     throw new ApiRequestError(0, "Can't reach the server. Check your connection and try again.");
   }
 
-  const body: unknown = await response.json().catch(() => null);
+  // undefined = not JSON at all (every endpoint returns a JSON object).
+  const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     if (isApiError(body)) throw new ApiRequestError(response.status, body.error, body.fields);
     throw new ApiRequestError(response.status, "Something went wrong. Please try again.");
+  }
+  if (body === undefined) {
+    throw new ApiRequestError(response.status, "The server sent an unexpected response. Please try again.");
   }
   // The server contract (types/api.ts) defines T for each endpoint; fetch gives us unknown JSON.
   return body as T;
