@@ -123,7 +123,7 @@ Last updated: 2026-11-15
 | Link type     | `text-sm font-semibold`                                                                |
 | Menu panel    | `rounded-lg border border-border bg-surface p-2 shadow-card`                           |
 
-**Pattern notes:** links are Inventory, Fridge Chef, Recipes, Notes. On mobile the links move to a second row under the bar. The profile dropdown is a plain disclosure (`aria-expanded`, no `menu` roles) and closes on outside click and Escape.
+**Pattern notes:** links are Inventory, Fridge Chef, Recipes, Notes. On mobile the links move to a second row under the bar. The profile dropdown is a plain disclosure (`aria-expanded`, no `menu` roles) and closes on outside click, Escape (focus returns to the trigger), focus leaving it, and route changes.
 
 ### DemoBanner
 
