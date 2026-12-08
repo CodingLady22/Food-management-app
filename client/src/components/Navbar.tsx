@@ -13,6 +13,7 @@ export const Navbar = ({ userName }: { userName: string }): JSX.Element => (
       </div>
       <ProfileMenu userName={userName} />
     </Container>
-    <NavItems className="flex items-center gap-6 overflow-x-auto px-4 pb-3 md:hidden" />
+    {/* pt-1: the scroll box clips vertically too, so leave room for the 4px focus ring (-mt-1 keeps spacing). */}
+    <NavItems className="-mt-1 flex items-center gap-6 overflow-x-auto px-4 pt-1 pb-3 md:hidden" />
   </header>
 );
