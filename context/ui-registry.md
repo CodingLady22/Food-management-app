@@ -112,7 +112,7 @@ Skeleton: `animate-pulse rounded-md bg-surface-secondary`. ErrorCard: a `Card` w
 
 ### Navbar (logged in) and PublicNav (landing)
 
-Files: `components/Navbar.tsx`, `components/ProfileMenu.tsx`, `pages/landing/PublicNav.tsx`
+Files: `components/Navbar.tsx`, `components/NavItems.tsx`, `components/ProfileMenu.tsx`, `pages/landing/PublicNav.tsx`
 Last updated: 2026-11-15
 
 | Property      | Class                                                                                  |
