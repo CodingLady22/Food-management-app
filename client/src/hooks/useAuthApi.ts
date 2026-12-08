@@ -37,10 +37,10 @@ export const useSignup = (): UseMutationResult<PublicUser, Error, SignupRequest>
 export const useDemoLogin = (): UseMutationResult<PublicUser, Error, void> => useSessionStarter(authApi.demoLogin);
 
 // A full page load, on purpose. Doing this in-app means the route change and the auth change can't land in the
-// same render, so one guard or the other redirects to the wrong place. A reload goes to "/" cleanly and also
+// same render, so one guard or the other redirects to the wrong place. A reload goes to the destination cleanly and also
 // drops every cached query, so nothing from this user is left in memory for the next one.
-export const useLogout = (): UseMutationResult<void, Error, void> =>
+export const useLogout = (destination: "/" | "/signup" = "/"): UseMutationResult<void, Error, void> =>
   useMutation({
     mutationFn: authApi.logout,
-    onSuccess: () => window.location.replace("/"),
+    onSuccess: () => window.location.replace(destination),
   });

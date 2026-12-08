@@ -130,7 +130,7 @@ Last updated: 2026-11-15
 File: `components/DemoBanner.tsx`
 Last updated: 2026-11-15
 
-`bg-cream-yellow py-2 text-center text-[13px] text-text-primary`, with a bold underlined link to `/signup`. Shown only when `user.isDemo`.
+`bg-cream-yellow py-2 text-center text-[13px] text-text-primary`, with a bold underlined button that ends the demo session and opens `/signup` (a plain link would be redirected back). Shown only when `user.isDemo`.
 
 ### AuthCard (login and signup shell)
 
