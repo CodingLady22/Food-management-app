@@ -3,7 +3,15 @@ import { ZodError } from "zod";
 import { Item, type IItem, type ItemDocument } from "../models/Item.js";
 import type { ItemInput } from "../schemas/items.schemas.js";
 import type { ItemDto } from "../types/api.js";
-import { dateRuleIssues, daysLeft, EXPIRING_SOON_DAYS, isExpiringSoon, startOfUtcDay, toIsoDay } from "../utils/dates.js";
+import {
+  dateRuleIssues,
+  daysLeft,
+  EXPIRING_SOON_DAYS,
+  isExpiringSoon,
+  sameDay,
+  startOfUtcDay,
+  toIsoDay,
+} from "../utils/dates.js";
 import { HttpError } from "../utils/httpError.js";
 
 const DAY_MS = 86_400_000;
@@ -71,8 +79,6 @@ export const createItemsBulk = async (userId: string, inputs: ItemInput[]): Prom
   const docs = await Item.insertMany(inputs.map((input) => ({ ...input, user: userId, source: "ai" })));
   return docs.map((doc) => toItemDto(doc, now));
 };
-
-const sameDay = (a: Date | null, b: Date | null): boolean => (a === null || b === null ? a === b : a.getTime() === b.getTime());
 
 const applyUpdate = (doc: ItemDocument, input: ItemInput): void => {
   const now = new Date();

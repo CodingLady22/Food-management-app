@@ -51,7 +51,20 @@ export const dateRuleIssues = (
     issues.push({ path: "expiry", message: "Expiry date must be tomorrow or later" });
   }
   if ((changed.purchaseDate || changed.expiry) && purchaseDate && expiry && expiry.getTime() < purchaseDate.getTime()) {
-    issues.push({ path: "expiry", message: "Expiry date cannot be before the purchase date" });
+    // Report it on the field the user actually edited, so a form highlights the right input.
+    // If both changed (or on create), it goes on expiry.
+    if (changed.purchaseDate && !changed.expiry) {
+      issues.push({ path: "purchaseDate", message: "Purchase date cannot be after the expiry date" });
+    } else {
+      issues.push({ path: "expiry", message: "Expiry date cannot be before the purchase date" });
+    }
   }
   return issues;
+};
+
+// Same calendar day, treating null and undefined (a legacy document with no date field) as "no date".
+export const sameDay = (a: Date | null | undefined, b: Date | null | undefined): boolean => {
+  const x = a ?? null;
+  const y = b ?? null;
+  return x === null || y === null ? x === y : x.getTime() === y.getTime();
 };
