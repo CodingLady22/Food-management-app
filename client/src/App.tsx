@@ -3,6 +3,7 @@ import { AppLayout } from "./components/AppLayout";
 import { GuestOnlyRoute } from "./components/GuestOnlyRoute";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { DashboardPage } from "./pages/dashboard/DashboardPage";
+import { ExpiringPage } from "./pages/dashboard/ExpiringPage";
 import { FridgeChefPage } from "./pages/fridge-chef/FridgeChefPage";
 import { LandingPage } from "./pages/landing/LandingPage";
 import { LoginPage } from "./pages/login/LoginPage";
@@ -21,6 +22,7 @@ export const App = (): JSX.Element => (
     <Route element={<ProtectedRoute />}>
       <Route element={<AppLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/dashboard/expiring" element={<ExpiringPage />} />
         <Route path="/fridge-chef" element={<FridgeChefPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/notes" element={<NotesPage />} />
