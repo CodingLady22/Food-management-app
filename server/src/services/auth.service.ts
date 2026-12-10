@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { GUEST_EMAIL } from "../config/demo.js";
+import { GUEST_EMAIL, isDemoEmail } from "../config/demo.js";
 import { BCRYPT_COST, USERNAME_COLLATION, User, type UserDocument } from "../models/User.js";
 import type { SignupInput } from "../schemas/auth.schemas.js";
 import type { PublicUser } from "../types/api.js";
@@ -10,6 +10,7 @@ export const toPublicUser = (u: UserDocument): PublicUser => ({
   id: u.id as string,
   userName: u.userName,
   email: u.email,
+  isDemo: isDemoEmail(u.email),
 });
 
 // Compared against when the email is unknown, so "no such user" and "wrong password"

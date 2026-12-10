@@ -83,6 +83,9 @@ className="bg-orange-500 text-gray-600"
   --radius-lg: 14px;
   --radius-xl: 20px;
   --radius-full: 9999px;
+
+  /* Card shadow (see Component Tokens → Cards) → shadow-card */
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.06);
 }
 ```
 
@@ -179,7 +182,7 @@ background: bg-surface
 border: 1px solid var(--color-border)
 border-radius: 20px (rounded-xl token)
 padding: 20–24px
-box-shadow: 0px 1px 3px rgba(0,0,0,0.06)
+box-shadow: shadow-card token (0px 1px 3px rgba(0,0,0,0.06))
 ```
 
 Tinted quick-access cards (`bg-mint`, `bg-cream-yellow`) use the same radius/padding, no border.

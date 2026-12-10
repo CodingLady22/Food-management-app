@@ -1,0 +1,63 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+/* Design tokens — context/ui-tokens.md. Never hardcode hex values or raw Tailwind colours in components. */
+@theme {
+  --font-sans: "Plus Jakarta Sans", sans-serif;
+
+  --color-background: #faf7f2;
+  --color-surface: #ffffff;
+  --color-surface-secondary: #f6f2ea;
+
+  --color-mint: #ddf0e6;
+  --color-mint-strong: #bfe3d2;
+  --color-cream-yellow: #fdf3d6;
+  --color-peach: #fbe3d4;
+
+  --color-border: #eae4d9;
+  --color-border-strong: #d9d2c5;
+
+  --color-text-primary: #22272b;
+  --color-text-secondary: #5c6470;
+  --color-text-muted: #9aa1ab;
+  --color-text-inverse: #ffffff;
+
+  --color-accent: #ec5b2e;
+  --color-accent-hover: #d94e23;
+  --color-accent-light: #fdeae2;
+  --color-accent-foreground: #ffffff;
+
+  --color-fresh: #3f9d5a;
+  --color-fresh-light: #e3f4e8;
+  --color-warning: #e8b931;
+  --color-warning-light: #fbf1cf;
+  --color-warning-text: #6b5310;
+  --color-danger: #d9402a;
+  --color-danger-light: #fbe4e0;
+
+  --color-ai: #2f8f83;
+  --color-ai-light: #ddf0e6;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Card shadow → shadow-card */
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.06);
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Focus rings: 2px accent, never removed (ui-rules.md accessibility). */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
