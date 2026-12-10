@@ -7,3 +7,30 @@ export type PublicUser = { id: string; userName: string; email: string; isDemo: 
 export type SignupRequest = { userName: string; email: string; password: string; confirmPassword: string };
 export type LoginRequest = { email: string; password: string };
 export type AuthResponse = { user: PublicUser };
+
+// Items. Dates are YYYY-MM-DD strings (UTC calendar days). expiry null = "No expiry date" and
+// daysLeft null with it. daysLeft is computed on the server only; <= 0 means expired.
+export type ItemSource = "manual" | "ai";
+export type ItemDto = {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  purchaseDate: string | null;
+  expiry: string | null;
+  daysLeft: number | null;
+  source: ItemSource;
+};
+// Create / update body. expiry is required: a date or explicit null. purchaseDate may be omitted.
+export type ItemRequest = {
+  name: string;
+  quantity: number;
+  unit?: string;
+  purchaseDate?: string | null;
+  expiry: string | null;
+};
+export type BulkItemsRequest = { items: ItemRequest[] };
+export type ItemsResponse = { items: ItemDto[]; expiringSoonCount: number };
+export type ExpiringItemsResponse = { items: ItemDto[] };
+export type ItemResponse = { item: ItemDto };
+export type BulkItemsResponse = { items: ItemDto[] };

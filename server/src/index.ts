@@ -6,6 +6,7 @@ import { configurePassport } from "./config/passport.js";
 import { createSessionMiddleware } from "./config/session.js";
 import { authRoutes } from "./routes/auth.routes.js";
 import { healthRoutes } from "./routes/health.routes.js";
+import { itemsRoutes } from "./routes/items.routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { logger } from "./utils/logger.js";
 
@@ -26,6 +27,7 @@ const start = async (): Promise<void> => {
 
   app.use("/api", healthRoutes);
   app.use("/api/auth", authRoutes);
+  app.use("/api/items", itemsRoutes);
   app.use("/api", notFoundHandler);
 
   // Static serving of client/dist + SPA fallback arrive in feature 15; cron in feature 14.

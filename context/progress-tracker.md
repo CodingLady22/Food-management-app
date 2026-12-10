@@ -7,8 +7,8 @@ Update this file after every completed feature. Any AI agent reading this should
 ## Current Status
 
 **Phase:** 2 — Inventory
-**Last completed:** 04 React Scaffold + Auth UI
-**Next:** 05 Items API (read "Carry-overs for feature 05" under the Feature 04 decisions first)
+**Last completed:** 05 Items API
+**Next:** 06 Dashboard UI (read "Carry-overs for feature 06" under the Feature 05 decisions first)
 
 ---
 
@@ -23,7 +23,7 @@ Update this file after every completed feature. Any AI agent reading this should
 
 ### Phase 2 — Inventory
 
-- [ ] 05 Items API
+- [x] 05 Items API
 - [ ] 06 Dashboard UI
 
 ### Phase 3 — AI Features
@@ -186,6 +186,32 @@ Findings 1–8 were each reproduced with a failing browser check before the fix 
 
 - **401 from data requests:** if any request returns 401 (expired session), the client should flip to logged out immediately (e.g. a global query/mutation error handler that sets the `me` cache to `null`). Today it is only noticed at the next `me` refetch.
 - `FreshnessPill` takes `daysLeft`; compute it on the server.
+
+### 2026-12-10 — Feature 05 decisions (branch `feature/05-items-api`)
+
+These **supersede** the build-plan wording for feature 05 where they differ.
+
+- **Expiry is required: a `YYYY-MM-DD` date or an explicit `null` ("No expiry date").** A missing key or an empty string is a 400 `Choose an expiry date or 'No expiry date'`. Same rule for single create, bulk and PUT. `null` → `daysLeft: null`, never expiring, never expired. `purchaseDate` stays optional (missing or `null` = not recorded).
+- **Expiry must be tomorrow or later** (`daysLeft >= 1`). This replaces the build plan's "expiry ≥ today": an item expiring today should be used up, not stored, so today and past dates are a 400. Valid-to-save and not-expired are the same condition.
+- **Purchase date ≤ today + 1 day (UTC)** — the one day of slack covers timezone offsets. Expiry ≥ purchase date. On create this last rule can never fire (expiry ≥ tomorrow ≥ latest allowed purchase); it matters on update.
+- **No expired-item lock** (dropped from the plan). Expired items can be edited or deleted freely. On PUT, **date rules apply only to date fields that changed**; an unchanged date sent back is ignored, so editing an expired item's quantity never trips over its old expiry. Changing the expiry to another past date is still a 400. If either date changed, expiry ≥ purchase is checked against the other stored value.
+- **`daysLeft`** = whole UTC calendar days from today to expiry, computed only in `utils/dates.ts`. Expired = `<= 0` (the v1 fix). **Expiring soon** = `0 < daysLeft <= 7`, shared by `GET /items/expiring` (a Mongo range on the stored UTC-midnight expiry) and `expiringSoonCount` (the same helper over the full list).
+- **API shape:** dates are `YYYY-MM-DD` strings both ways, stored as UTC midnight. `GET /api/items` → `{ items, expiringSoonCount }`, soonest expiry first, no-expiry items last, no pagination. `GET /api/items/expiring` → `{ items }`. Create/update → `{ item }`. **Bulk body is `{ items: [...] }`** (max 50, min 1), not a bare array, and returns `{ items }`; it validates every row first and a failure is a 400 whose `fields[].field` names the row, e.g. `items.1.expiry`. Delete → `{ ok: true }`. PUT takes the full editable body (same shape as create).
+- **`source` and `user` are server-set.** Single create = `manual`, bulk = `ai`. The schemas strip any `user` or `source` the client sends.
+- **Ownership:** a malformed id, a nonexistent id and another user's item all return the same `404 Item not found`. `parseObjectId` requires exactly 24 hex characters (`Types.ObjectId.isValid` accepts any 12-character string). Update loads with `findOne({ _id, user })` and then `save()` (it needs the stored dates to detect changes); delete uses `findOneAndDelete({ _id, user })`. **The `findOne` + `save()` update is a deliberate exception to `code-standards.md` (which says `findOneAndUpdate`)**, approved by the developer: the update must compare stored dates with the submitted ones, so it needs the document first. It is still ownership-filtered, and no endpoint can change `user`.
+- **Verified (curl, real Atlas, two throwaway users, deleted afterwards):** create/list/expiring/bulk/update/delete, every date boundary, missing/empty/null expiry, all-or-nothing bulk (nothing saved after a bad row), client-sent `source`/`user` stripped, user B got 404 on PUT/DELETE of A's item and an empty list, malformed ids → 404, an expired item (aged directly in the DB) editable with its date unchanged, rejected when changed to another past date, and fixed by a new expiry. 81 server tests pass, build and typecheck clean, `npm audit` 0.
+- **"Expiry before purchase" on update, verified live:** an item aged to expiry = today, then PUT with the expiry unchanged and purchase date = tomorrow (valid via the 1-day slack) → 400 with only `Purchase date cannot be after the expiry date`, attached to the **`purchaseDate`** field; the same body with the purchase date unchanged → 200; purchase = today + 2 → both the purchase rule and the cross rule reported, both on `purchaseDate`. (The first attempt at this case was badly designed and passed for the wrong reason, so it was redone.)
+- **Where the cross-date error lands (`/code-review` fix):** the "expiry vs purchase" error is reported on the field the user edited. Only the purchase date changed → `purchaseDate` ("Purchase date cannot be after the expiry date"); otherwise (expiry changed, or both) → `expiry` ("Expiry date cannot be before the purchase date"). Feature 06's form should show each message under the field named in `fields[]`. Also fixed: update change-detection (`sameDay`, now in `utils/dates.ts`) treats an `undefined` stored date like `null`, so a document without the date fields never counts as changed.
+- **`/code-review` outcome (4 nits: 2 fixed, 2 left):** fixed the cross-date field and the `undefined` date handling. Left on purpose: the list is sorted in JS with no limit (pagination was already declined), and PUT validates the body before the id (status doesn't depend on whether the id exists, so it is not an existence leak).
+- **Review outcome:** no Critical/Important issues; four minor points approved by the developer and left as is: bulk body `{ items: [...] }`; PUT takes the full body; `ItemSource` is defined in both the model and `types/api.ts` (the client copy can't import the model); no transaction on bulk (all-or-nothing is enforced by validating every row before the single `insertMany`; a database failure mid-insert could in theory leave a partial write); no pagination on `GET /api/items`.
+
+#### Carry-overs for feature 06
+
+- **Add/edit form:** an "No expiry date" checkbox that disables the date input and sends `expiry: null`; with the box unticked and no date chosen, show the API's message, don't silently send null. Purchase date is optional.
+- **`FreshnessPill`:** `daysLeft === null` → neutral "No expiry"; `<= 0` → expired; `1–7` → warning. The server never returns an item expiring today, but an item created yesterday reads `0` today, so `0` must render as expired.
+- **401 from data requests** (moved from 05, since there is no client data request until 06): a global query/mutation error handler flips the `me` cache to `null`.
+- **Mutations:** `networkMode: "always"` is already set (offline = immediate error). Invalidate the items and expiring query keys after every mutation. Show `fields[]` errors on the form; for edits, send the full body (PUT is a full replace).
+- The form should send `expiry` explicitly in every request, because a missing key is a 400.
 
 ## Notes
 
