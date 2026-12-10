@@ -36,7 +36,8 @@ const itemFields = z.object({
     .number({ error: "Quantity must be a number" })
     .min(0, "Quantity cannot be negative")
     .max(1_000_000, "Quantity is too large"),
-  unit: z.string().trim().max(30, "Unit must be at most 30 characters").default(""),
+  // Lowercased so "KG" and "kg" are one unit; keep the client datalist in sync with the Snap-to-Add enum.
+  unit: z.string().trim().toLowerCase().max(30, "Unit must be at most 30 characters").default(""),
   purchaseDate,
   expiry,
 });

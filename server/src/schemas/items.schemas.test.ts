@@ -81,6 +81,22 @@ describe("createItemSchema", () => {
     expect(result.success && result.data.unit).toBe("");
   });
 
+  it("trims and lowercases the unit on create, update and bulk", () => {
+    const body = { ...valid, unit: "  KG " };
+    const created = createItemSchema.safeParse(body);
+    const updated = updateItemSchema.safeParse(body);
+    const bulk = bulkItemsSchema.safeParse({ items: [body] });
+    expect(created.success && created.data.unit).toBe("kg");
+    expect(updated.success && updated.data.unit).toBe("kg");
+    expect(bulk.success && bulk.data.items[0]?.unit).toBe("kg");
+  });
+
+  it("rejects a unit longer than 30 characters", () => {
+    expect(issues(createItemSchema, { ...valid, unit: "x".repeat(31) })).toEqual([
+      "unit: Unit must be at most 30 characters",
+    ]);
+  });
+
   it("strips user and source so a client can never choose them", () => {
     const result = createItemSchema.safeParse({ ...valid, user: "someone-else", source: "ai" });
     expect(result.success).toBe(true);
