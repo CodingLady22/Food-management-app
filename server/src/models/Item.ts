@@ -7,8 +7,8 @@ export type IItem = {
   name: string;
   quantity: number;
   unit: string;
-  purchaseDate?: Date;
-  expiry?: Date;
+  purchaseDate: Date | null;
+  expiry: Date | null; // null = "No expiry date" (never expiring)
   source: ItemSource;
   user: Types.ObjectId;
   createdAt: Date;
@@ -22,8 +22,8 @@ const itemSchema = new Schema<IItem>(
     name: { type: String, required: true, trim: true },
     quantity: { type: Number, required: true, min: 0 },
     unit: { type: String, trim: true, default: '' },
-    purchaseDate: { type: Date },
-    expiry: { type: Date },
+    purchaseDate: { type: Date, default: null },
+    expiry: { type: Date, default: null },
     source: { type: String, enum: ITEM_SOURCES, default: 'manual' },
     user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   },
