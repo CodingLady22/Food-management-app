@@ -23,10 +23,10 @@ FreshnessPill, Card, TintedCard, PrimaryButton/SecondaryButton, Input + FieldErr
 
 Captured in feature 04 (2026-11-15). All files are under `client/src/`. Tokens only: no hex values, no raw Tailwind colours.
 
-### Button (primary / secondary / ghost)
+### Button (primary / secondary / ghost / danger)
 
 File: `components/Button.tsx` (`buttonStyles()` is also used on `<Link>`s)
-Last updated: 2026-11-15
+Last updated: 2026-12-28
 
 | Property      | Primary                                        | Secondary                                                     | Ghost                                                |
 | ------------- | ---------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------- |
@@ -36,6 +36,8 @@ Last updated: 2026-11-15
 | Hover         | `hover:bg-accent-hover`                        | `hover:bg-surface-secondary`                                  | `hover:text-text-primary`                            |
 
 Shared across all variants: `rounded-md px-4 py-2 text-sm font-semibold gap-2 transition-colors disabled:opacity-60 disabled:cursor-not-allowed`; `fullWidth` adds `w-full`.
+
+**Danger (feature 06):** `bg-danger text-text-inverse hover:opacity-90`, same shared shape. Used only for the destructive confirm in `ConfirmDialog`; every other destructive trigger is an icon button, not a danger button.
 
 **Pattern notes:** `type` defaults to `"button"`. Links that look like buttons use `className={buttonStyles(variant)}`, never a `<button>` inside a `<Link>`. Pending state changes the label (for example "Logging in…") and sets `disabled`.
 
@@ -95,11 +97,11 @@ Shared: `rounded-md border-l-4 px-4 py-3 text-sm font-semibold shadow-card`; con
 ### FreshnessPill
 
 File: `components/FreshnessPill.tsx`
-Last updated: 2026-11-15
+Last updated: 2026-12-28
 
-Shape: `rounded-full px-3 py-1 text-xs font-semibold`. Fresh (more than 7 days) `bg-fresh text-text-inverse`; 4–7 days `bg-warning text-warning-text`; 1–3 days `bg-danger text-text-inverse`; expired (0 or less) `bg-danger text-text-inverse` labelled "Expired".
+Shape: `inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold`. Fresh (more than 7 days) `bg-fresh text-text-inverse`; 4–7 days `bg-warning text-warning-text`; 1–3 days `bg-danger text-text-inverse`; expired (0 or less) `bg-danger text-text-inverse` labelled "Expired"; no expiry (`daysLeft === null`) is the one neutral pill, `bg-surface-secondary text-text-secondary border border-border`, labelled "No expiry".
 
-**Pattern notes:** always includes text ("6 days left"), never colour alone. The only place these colours appear as solids. Feature 05 must compute `daysLeft` on the server and pass it in.
+**Pattern notes:** always includes text ("6 days left"), never colour alone. The only place these colours appear as solids. `daysLeft` comes from the server (`number | null`); the pill never computes dates. Thresholds come from `ui-tokens.md`, not from the build plan's shorthand.
 
 ### Skeleton / PageSkeleton / ErrorCard
 
@@ -148,7 +150,63 @@ Hero is a `rounded-xl bg-mint` panel (`p-6 md:p-12`), headline `text-4xl md:text
 
 **Pattern notes:** phone visual and sneak-peek use static sample data, labelled "Sample data" where shown. Icons are emoji (no icon library yet).
 
+### ItemsTable (the inventory DataTable)
+
+File: `components/ItemsTable.tsx` (used by `/dashboard` and `/dashboard/expiring`)
+Last updated: 2026-12-28
+
+| Property            | Class                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------- |
+| Container           | `Card`; title `text-[17px] font-bold`                                              |
+| Table header        | `border-b border-border text-xs text-text-secondary`, cells `font-medium`          |
+| Row                 | `border-b border-border last:border-0`, cells `py-3 pr-3`                          |
+| Item name           | `font-semibold`                                                                    |
+| Dates / secondary   | `text-text-secondary`                                                              |
+| Row being edited    | `bg-accent-light` (rows and mobile cards)                                          |
+| Mobile card         | `rounded-lg border border-border p-3`; name `font-semibold`, meta `text-xs text-text-secondary` |
+| Icon button         | `h-8 w-8 rounded-md text-text-secondary hover:bg-surface-secondary hover:text-text-primary` |
+| Text action ("Cook it", Previous/Next) | `text-sm font-semibold text-accent hover:underline`; disabled `text-text-muted` |
+| Search input        | `rounded-md border border-border-strong bg-surface px-3 py-2 text-sm placeholder:text-text-muted` |
+| Empty / no match    | `py-6 text-center text-text-secondary`                                             |
+
+**Pattern notes:** a table at `md` and up, stacked cards below 768px (same data, `hidden md:table` / `md:hidden`). Icon buttons are inline SVG with `aria-label="Edit {name}"` / `"Delete {name}"`. Dates print as "12 Dec 2026", formatted as UTC so the day never shifts. Quantity shows "3" or "3 pcs". Pagination is client-side, 10 rows, `Page N of M`, shown only above one page. Reuse this for any list that pairs search with row actions (not for Recipes/Notes, which are card grids).
+
+### ItemForm (add / edit)
+
+File: `components/ItemForm.tsx`
+Last updated: 2026-12-28
+
+Stacked `Input`s with `gap-3` inside a `Card` (the page supplies the card and heading `text-[17px] font-bold`). Quantity and Unit sit in a two-column `grid grid-cols-2 gap-3`. The primary submit is full width; edit mode swaps the "OR" block for a full-width secondary Cancel. The checkbox row is `mt-2 flex items-center gap-2 text-sm text-text-secondary` with `h-4 w-4 accent-accent`.
+
+**Pattern notes:** server `fields[]` and client Zod errors both land under the named input via `FieldError`; form-level failures use `FormError`. Unit is free text with a `<datalist>` (kept in sync with the Snap-to-Add unit enum). A disabled control (Snap to Add, the expiry input when "No expiry date" is ticked) relies on the shared `disabled:opacity-60` for buttons only; see the flags below for inputs. Keyed by item id by the page so edit/add switches remount it.
+
+### ConfirmDialog
+
+File: `components/ConfirmDialog.tsx`
+Last updated: 2026-12-28
+
+| Property      | Class                                                              |
+| ------------- | ------------------------------------------------------------------ |
+| Surface       | native `<dialog>`: `rounded-xl border border-border bg-surface p-0 shadow-card` |
+| Backdrop      | `backdrop:bg-black/40`                                             |
+| Width         | `w-[calc(100vw-2rem)] max-w-sm`, centred with `m-auto`              |
+| Title         | `text-[17px] font-bold`                                            |
+| Message       | `mt-2 text-sm text-text-secondary`                                 |
+| Actions       | `mt-5 flex justify-end gap-2`: secondary Cancel, danger confirm    |
+
+**Pattern notes:** uses `showModal()` for the focus trap and Esc. Esc and backdrop click both call `onCancel` and are ignored while `busy`. Reuse for recipe and note deletes.
+
+### Quick-access cards (dashboard top row)
+
+File: `pages/dashboard/DashboardPage.tsx`
+Last updated: 2026-12-28
+
+`flex items-center gap-3 rounded-xl p-5 font-bold transition-shadow hover:shadow-card`, tinted `bg-mint` (Fridge Chef, My Notes) or `bg-cream-yellow` (Soon to Expire), no border, emoji icon at `text-2xl`. The Soon to Expire card carries a secondary `View Expiring` link button via `buttonStyles("secondary")` and a `text-sm font-medium text-text-secondary` count line.
+
+**Pattern notes:** whole-card links (`<Link>`) except the Soon to Expire card, which is a `div` because it holds its own button. These are not `Card`s (see the Card note). Reuse the shape for any "entry point" element.
+
 ### Flags from extraction
 
 - `Input` has no tint or disabled style yet; add when a form needs it.
-- The inventory table (`DataTable`), `EmptyState`, `ImageUploadZone`, `AIBadge` and `ConfirmDialog` are still unbuilt. The AI pill on `PhoneVisual` is a one-off and should become `AIBadge` in feature 08.
+- `Input` also has no disabled style: the expiry date input looks the same when it is disabled by "No expiry date". Add one (for example `disabled:bg-surface-secondary disabled:text-text-muted`) when it is next touched.
+- `ItemsTable` (the `DataTable`) and `ConfirmDialog` are built. `EmptyState` is still inline per page (a centred `py-6` block with text and buttons); extract it when a third page repeats it. `ImageUploadZone` and `AIBadge` are still unbuilt. The AI pill on `PhoneVisual` is a one-off and should become `AIBadge` in feature 08.

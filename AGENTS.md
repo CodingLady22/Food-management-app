@@ -38,7 +38,7 @@ The context files were written from the controllers and an app summary, not the 
 1. Map the actual repo: `server.js`, `routes/`, `models/`, `middleware/`, `config/`, `package.json` scripts and dependency versions.
 2. Diff reality against `context/architecture.md` assumptions (model field names, demo-user mechanism, cron job, session setup).
 3. Report any mismatch to the developer and record the resolution in `context/progress-tracker.md` under "Decisions Made During Build" — **do not silently adapt the plan**.
-4. Confirm whether `.agents/skills/` exists (see Skills below) and which MCP connectors are configured.
+4. Confirm the skills are readable at `~/.claude/skills/` (see Skills below) and which MCP connectors are configured.
 
 ---
 
@@ -57,15 +57,15 @@ The context files were written from the controllers and an app summary, not the 
 
 ## Skills — The Engineering Loop
 
-If `.agents/skills/` exists in this repo (from https://github.com/JavaScript-Mastery-Pro/skills), use the loop; they are files to read and follow, not slash commands:
+The skills live in the developer's **global** skills folder, `~/.claude/skills/` (from https://github.com/JavaScript-Mastery-Pro/skills), not in this repo. Use the loop. If a skill is not in your session's skill list, read its `SKILL.md` and follow it directly. If a `SKILL.md` is missing or unreadable, stop and tell the developer:
 
 | Skill (file) | When to use |
 | ----- | ----------- |
-| `architect` (`.agents/skills/architect/SKILL.md`) | Before each feature in `build-plan.md` — confirm the plan before code |
-| `remember` (`.agents/skills/remember/SKILL.md`) | Restore at session start, save at session end (`memory.md` at repo root) |
-| `review` (`.agents/skills/review/SKILL.md`) | After each feature, before ticking it off in `progress-tracker.md` |
-| `imprint` (`.agents/skills/imprint/SKILL.md`) | After each UI component — it maintains `context/ui-registry.md`; don't fill that file by hand |
-| `recover` (`.agents/skills/recover/SKILL.md`) | When something breaks — diagnose before patching |
+| `architect` (`~/.claude/skills/architect/SKILL.md`) | Before each feature in `build-plan.md` — confirm the plan before code |
+| `remember` (`~/.claude/skills/remember/SKILL.md`) | Restore at session start, save at session end (`memory.md` at repo root) |
+| `review` (`~/.claude/skills/review/SKILL.md`) | After each feature, before ticking it off in `progress-tracker.md` |
+| `imprint` (`~/.claude/skills/imprint/SKILL.md`) | After each UI component — it maintains `context/ui-registry.md`; don't fill that file by hand |
+| `recover` (`~/.claude/skills/recover/SKILL.md`) | When something breaks — diagnose before patching |
 
 The loop:
 
