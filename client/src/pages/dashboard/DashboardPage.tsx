@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button, buttonStyles } from "../../components/Button";
 import { Card } from "../../components/Card";
@@ -30,6 +30,16 @@ export const DashboardPage = (): JSX.Element => {
   const items = useItems();
   const [editingId, setEditingId] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  const focusAfterRender = useRef(false);
+
+  // The form is keyed by item id, so it remounts after setEditingId. Focus has to wait for the new form to exist,
+  // otherwise it lands on the old form's input, which is about to be thrown away.
+  useEffect(() => {
+    if (!focusAfterRender.current) return;
+    focusAfterRender.current = false;
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    formRef.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [editingId]);
 
   if (items.isPending) return <DashboardSkeleton />;
   if (items.isError) return <ErrorCard onRetry={() => void items.refetch()} retrying={items.isFetching} />;
@@ -44,9 +54,12 @@ export const DashboardPage = (): JSX.Element => {
   };
 
   const startEdit = (item: ItemDto): void => {
-    setEditingId(item.id);
     // Below 1024px the form is above the table, out of sight; bring it into view.
-    if (window.matchMedia("(max-width: 1023px)").matches) focusForm();
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      if (item.id === editingId) focusForm(); // already editing it: no remount coming
+      else focusAfterRender.current = true;
+    }
+    setEditingId(item.id);
   };
 
   return (

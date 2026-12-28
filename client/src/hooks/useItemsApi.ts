@@ -27,5 +27,6 @@ export const useUpdateItem = (): UseMutationResult<ItemDto, Error, { id: string;
 
 export const useDeleteItem = (): UseMutationResult<void, Error, string> => {
   const invalidate = useInvalidateItems();
-  return useMutation({ mutationFn: itemsApi.deleteItem, onSuccess: invalidate });
+  // onSettled, not onSuccess: a 404 means the item is already gone (deleted in another tab), so refresh the list too.
+  return useMutation({ mutationFn: itemsApi.deleteItem, onSettled: invalidate });
 };

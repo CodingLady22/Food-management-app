@@ -7,8 +7,8 @@ Update this file after every completed feature. Any AI agent reading this should
 ## Current Status
 
 **Phase:** 2 — Inventory
-**Last completed:** 05 Items API
-**Next:** 06 Dashboard UI (read "Carry-overs for feature 06" under the Feature 05 decisions first)
+**Last completed:** 06 Dashboard UI
+**Next:** 07 Snap-to-Add API (verify the Gemini call shape against the installed `@google/genai` types first; keep its unit enum in sync with the client datalist)
 
 ---
 
@@ -24,7 +24,7 @@ Update this file after every completed feature. Any AI agent reading this should
 ### Phase 2 — Inventory
 
 - [x] 05 Items API
-- [ ] 06 Dashboard UI
+- [x] 06 Dashboard UI
 
 ### Phase 3 — AI Features
 
@@ -212,6 +212,20 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 - **401 from data requests** (moved from 05, since there is no client data request until 06): a global query/mutation error handler flips the `me` cache to `null`.
 - **Mutations:** `networkMode: "always"` is already set (offline = immediate error). Invalidate the items and expiring query keys after every mutation. Show `fields[]` errors on the form; for edits, send the full body (PUT is a full replace).
 - The form should send `expiry` explicitly in every request, because a missing key is a 400.
+
+### 2026-12-28 — Feature 06 decisions (branch `feature/06-dashboard-ui`)
+
+- **Scope:** `/dashboard` (three quick cards, Add/Edit form, Pantry Inventory table) and `/dashboard/expiring`. Snap to Add is a disabled button with a "Coming soon" hint (wired in 08); Fridge Chef and My Notes cards link to their placeholders.
+- **Date rules stay on the server.** The client only checks name, quantity > 0 and "a date or No expiry date". Server `fields[]` messages show under the named field (`purchaseDate` or `expiry`). No `min` on the date inputs (local date vs UTC days would disagree near midnight).
+- **Unit:** free text with a `<datalist>` of `pcs, g, kg, ml, l, pack`, optional; shown as "3" or "3 pcs". The server now trims and lowercases `unit` (own commit, schema tests added). **The datalist (`UNIT_SUGGESTIONS` in `client/src/schemas/items.ts`) and feature 07's Snap-to-Add unit enum (`library-docs.md`) must stay in sync.**
+- **Pills follow `ui-tokens.md`:** more than 7 days green, 4–7 amber, 1–3 red, `<= 0` "Expired", `null` neutral "No expiry". (The carry-over's "1–7 warning" was shorthand.)
+- **Shared `ItemsTable`** (search, table that stacks into cards below 768px, client-side pagination at 10, delete confirm via a native `<dialog>`). The expiring page has "Cook it" and Delete, no Edit (Edit navigating back to the dashboard was deferred).
+- **Edit is inline:** the form is keyed by item id and switches to edit mode; below 1024px Edit scrolls to the form, focuses it after the remount, and the row is highlighted. Deleting the item being edited exits edit mode.
+- **Global 401 handler** (`main.tsx`): any query/mutation 401 (except the `me` query) sets `me` to `null` AND removes every other cached query, so the next login on that tab never sees the previous user's pantry. Silent redirect to /login, no message.
+- **Mutations** invalidate `["items"]` (which covers the expiring key). Delete invalidates on settle, so a 404 (already deleted elsewhere) refreshes the list too. No optimistic updates.
+- **Verified in a real browser** (Playwright + Edge, run from the scratchpad, not added to the repo): 40 checks on the demo user at desktop and 390px width, covering client and server validation, unit lowercasing, no-expiry, edit/cancel/delete flows, Esc on the dialog, expiring count and page, search, pagination, mobile cards and focus, a forced 401 redirect, a 404 on delete, and no stale rows after re-login (confirmed to fail with the cache-clearing line removed). Test data was deleted afterwards; the demo pantry is empty again.
+- **`/code-review` outcome (1 important, 3 nits, all fixed):** the 401 cache leak above; focus landing on the old form on mobile; the edit form flashing empty after save; 404-on-delete not refreshing. 85 server tests, client build clean.
+- **Skills:** `.agents/skills/` does not exist in the repo and the `architect`/`review`/`imprint`/`remember` skills were not all available this session. `architect` ran at the start. `imprint` was NOT run, so `context/ui-registry.md` has no entries for the new components yet (`ItemsTable`, `ItemForm`, `ConfirmDialog`, the quick-access cards).
 
 ## Notes
 

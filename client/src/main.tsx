@@ -15,7 +15,11 @@ import "./index.css";
 // to /login at once. The `me` query itself is excluded (it already turns a 401 into null). A wrong-password login
 // is a 401 too, but `me` is already null then, so it changes nothing.
 const handleUnauthorized = (error: unknown): void => {
-  if (error instanceof ApiRequestError && error.status === 401) queryClient.setQueryData(keys.me, null);
+  if (!(error instanceof ApiRequestError) || error.status !== 401) return;
+  queryClient.setQueryData(keys.me, null);
+  // Unlike logout there is no page reload here, so drop every other cached query: whoever logs in next on this
+  // tab (a different user, or the demo) must not see the previous user's pantry from the 30s staleTime cache.
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== keys.me[0] });
 };
 
 const queryClient: QueryClient = new QueryClient({

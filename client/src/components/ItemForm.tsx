@@ -47,7 +47,7 @@ export const ItemForm = ({ editing, onCancelEdit, onSaved }: ItemFormProps): JSX
     const handlers = {
       onSuccess: () => {
         toast.show("success", editing ? "Item updated" : "Item added to your pantry");
-        setValues(emptyValues);
+        if (!editing) setValues(emptyValues); // an edit form is unmounted by onSaved; resetting it would flash it empty
         onSaved();
       },
       onError: (err: Error) => {
