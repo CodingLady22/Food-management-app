@@ -66,7 +66,7 @@ Audit of the v1 repo against `architecture.md`. Resolutions:
 | 10 | Quote API has two timeouts in v1 (50000 ms and 5000 ms). | **Keep the 3s timeout** from the plan (bug #9, feature 11). |
 | 11 | Session secret hardcoded `"keyboard cat"`; `dotenv.config()` runs after imports; no cookie flags / `trust proxy`. | Fixed by `config/env.ts` (Zod, required `SESSION_SECRET`) in feature 01 and session config in feature 03. |
 | 12 | `middleware/multer.js` uses diskStorage with `fileFilter` on the storage (never runs), no size limit. | Replaced by `upload.ts` (memory storage, size + mime limits) in feature 07/11. |
-| 13 | No `.agents/skills/` in the repo; no MongoDB MCP connector configured. | Follow the loop manually (plan → build → self-review → tracker). Skills available as Claude Code skills in-session. |
+| 13 | Skills are not in the repo (they live in the developer's global `~/.claude/skills/`); no MongoDB MCP connector configured. | Follow the loop manually (plan → build → self-review → tracker). Skills available as Claude Code skills in-session. |
 
 **Secrets check (git history, all branches):** `config/.env` and `notes.txt` were **never committed**. `config/.env` is correctly ignored. `notes.txt` is untracked and lists plaintext test-account passwords — the developer will rotate the Mongo and Cloudinary credentials regardless as a precaution.
 
@@ -225,7 +225,7 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 - **Mutations** invalidate `["items"]` (which covers the expiring key). Delete invalidates on settle, so a 404 (already deleted elsewhere) refreshes the list too. No optimistic updates.
 - **Verified in a real browser** (Playwright + Edge, run from the scratchpad, not added to the repo): 40 checks on the demo user at desktop and 390px width, covering client and server validation, unit lowercasing, no-expiry, edit/cancel/delete flows, Esc on the dialog, expiring count and page, search, pagination, mobile cards and focus, a forced 401 redirect, a 404 on delete, and no stale rows after re-login (confirmed to fail with the cache-clearing line removed). Test data was deleted afterwards; the demo pantry is empty again.
 - **`/code-review` outcome (1 important, 3 nits, all fixed):** the 401 cache leak above; focus landing on the old form on mobile; the edit form flashing empty after save; 404-on-delete not refreshing. 85 server tests, client build clean.
-- **Skills:** `.agents/skills/` does not exist in the repo and the `architect`/`review`/`imprint`/`remember` skills were not all available this session. `architect` ran at the start. `imprint` was NOT run, so `context/ui-registry.md` has no entries for the new components yet (`ItemsTable`, `ItemForm`, `ConfirmDialog`, the quick-access cards).
+- **Skills:** they live in the developer's global `~/.claude/skills/`, not in the repo (`AGENTS.md` now points there). `architect` ran at the start of the feature; `imprint` ran after the review fixes and `context/ui-registry.md` now covers the Feature 06 components. The `/code-review` skill stood in for the `review` skill.
 
 ## Notes
 
