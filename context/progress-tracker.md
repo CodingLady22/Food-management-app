@@ -227,6 +227,28 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 - **`/code-review` outcome (1 important, 3 nits, all fixed):** the 401 cache leak above; focus landing on the old form on mobile; the edit form flashing empty after save; 404-on-delete not refreshing. 85 server tests, client build clean.
 - **Skills:** they live in the developer's global `~/.claude/skills/`, not in the repo (`AGENTS.md` now points there). `architect` ran at the start of the feature; `imprint` ran after the review fixes and `context/ui-registry.md` now covers the Feature 06 components. The `/code-review` skill stood in for the `review` skill.
 
+### 2026-12-28 — Feature 07 decisions (branch `feature/07-snap-to-add-api`)
+
+- **Expiry may be `null`** for foods that don't meaningfully expire (salt, honey, sugar), matching "No expiry date".
+- **Printed dates are returned as read**, even if today or past: the item is not dropped and the date is not replaced with an estimate. Ambiguous printed dates are read day-first (DD/MM).
+- **Identical products are merged** into one item with the quantities added.
+- **Bad AI rows:** validate row by row; drop invalid rows and report `skippedCount`; never repair a row (an invalid expiry must never become `null`). Max 50 rows, extras counted as skipped. 502 only for invalid JSON, a missing item list, or every row bad. An empty list is a 200 with `skippedCount: 0`. Log the failing field of each skipped row, never its contents.
+- **Response shape:** `{ items: [{ name, quantity, unit, expiry, expiryEstimated, confidence }] }`. Field names match bulk save, which ignores the last two. The AI returns no purchase date.
+- **Gemini API:** Interactions (`client.interactions.create`) with `store: false`, asserted by a test. SDK retries capped at 1. Model name kept in one constant. **Live-tested 2026-12-28:** `gemini-3.5-flash-lite` accepts images with a JSON schema (grocery photo: 3 of 3 foods; junk photo: empty list).
+- **AI limits** (supersede "10/hr per session"): 10/hr per user account; demo 5/hr per IP; daily caps 50 demo (`AI_DEMO_DAILY_CAP`) and 200 total including demo (`AI_TOTAL_DAILY_CAP`), stored in Mongo (one document per UTC day, atomic increment) so restarts don't reset them. Hourly limits stay in memory. Snap-to-Add and Fridge Chef share them. Only requests that reach Gemini count.
+
+#### Carry-overs for feature 08
+
+- **Show "Estimated" next to expiry dates where `expiryEstimated` is true** (that includes "No expiry date" rows).
+
+- **Flag review rows whose expiry is today or in the past.** Snap-to-Add returns printed dates as read, and `POST /api/items/bulk` rejects them, so the user must fix or remove those rows before confirming.
+
+#### Carry-overs for feature 15
+
+- **Before the public deploy, check whether Gemini's current API terms require the paid tier to serve users in the EEA** (and the UK/Switzerland).
+
+---
+
 ## Notes
 
 _Add notes here as the build progresses — workarounds, patterns, anything that differs from the context files._

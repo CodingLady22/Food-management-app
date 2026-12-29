@@ -34,3 +34,19 @@ export type ItemsResponse = { items: ItemDto[]; expiringSoonCount: number };
 export type ExpiringItemsResponse = { items: ItemDto[] };
 export type ItemResponse = { item: ItemDto };
 export type BulkItemsResponse = { items: ItemDto[] };
+
+// Snap-to-Add. Drafts for the user to review: nothing is saved until POST /api/items/bulk, which
+// ignores confidence and expiryEstimated. confidence is about identification, not the expiry date.
+// expiryEstimated is false only when the date was read from the packaging (true for a null expiry).
+export type ItemUnit = "pcs" | "g" | "kg" | "ml" | "l" | "pack";
+export type Confidence = "high" | "medium" | "low";
+export type ExtractedItem = {
+  name: string;
+  quantity: number;
+  unit: ItemUnit;
+  expiry: string | null;
+  expiryEstimated: boolean;
+  confidence: Confidence;
+};
+// skippedCount: rows the AI returned that were unreadable (or over the 50-row limit) and were dropped.
+export type SnapToAddResponse = { items: ExtractedItem[]; skippedCount: number };

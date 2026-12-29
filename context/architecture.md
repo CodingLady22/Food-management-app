@@ -168,7 +168,7 @@ POST /api/ai/snap-to-add (Multer memory storage, max 10MB, jpeg/png/webp only)
 ai/snapToAdd.ts → Gemini vision call with schema-constrained JSON output
         ↓
 Zod-validate the AI response → ExtractedItem[]
-  { name, quantity, unit, estimatedExpiryDate, confidence }
+  { name, quantity, unit, expiry: date | null, expiryEstimated, confidence }
         ↓
 Return to client — NOT saved to DB
         ↓

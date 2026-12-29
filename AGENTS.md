@@ -101,11 +101,11 @@ If any of these are configured, prefer them over manual work:
 ## Hard Safety Rules (never break)
 
 - **The AI never writes to the database.** Snap-to-Add returns extracted items for the user to review and edit; only the user's confirm triggers `POST /api/items/bulk`. Fridge Chef suggestions are saved only by an explicit user action.
-- **Every AI response is Zod-validated** before it reaches a client. AI output is untrusted input. Validation failure → typed 502, never raw errors to users.
+- **Every item is validated before it reaches the client. Invalid items are dropped and counted. An unusable reply is a 502.** AI output is untrusted input (Zod), and raw errors never reach users.
 - **Every single-document query on user-owned data is ownership-filtered** (`{ _id, user }`). No bare `findById` on Items, Recipes, Notes. Cross-user access returns 404.
 - **All secrets from env vars** (`config/env.ts`, Zod-validated at boot; server refuses to start if missing). Never in code, never in the DB, never in the frontend. Never commit `.env`.
 - **All Gemini calls go through `server/src/ai/`**; all prompts live in `ai/prompts.ts`; token usage is logged on every call.
-- **AI routes are rate-limited** (10/hr per session; 5/hr for the demo user). The demo is public and AI calls cost money — never remove the limiter "temporarily".
+- **AI routes are rate-limited**: 10/hr per user account; 5/hr per IP for the demo user; daily caps of 50 for all demo visitors and 200 for everyone (`AI_DEMO_DAILY_CAP`, `AI_TOTAL_DAILY_CAP`). All AI features share these limits. The demo is public and AI calls cost money — never remove the limiter "temporarily".
 - **Demo user is a normal User document**; its data (Items, Notes, fridge-chef Recipes) is wiped nightly by cron. Never special-case `'demo'` string ids — that v1 hack is dead.
 - **Vision image buffers are never persisted** — memory storage only, resized with sharp, discarded after the call.
 

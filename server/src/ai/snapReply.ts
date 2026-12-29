@@ -1,0 +1,86 @@
+import { z } from "zod";
+import type { ExtractedItem, SnapToAddResponse } from "../types/api.js";
+import { parseIsoDay } from "../utils/dates.js";
+import { logger } from "../utils/logger.js";
+import { AiError } from "./errors.js";
+
+export const MAX_EXTRACTED_ITEMS = 50; // matches the bulk-save limit
+const UNITS = ["pcs", "g", "kg", "ml", "l", "pack"] as const; // keep in sync with the client datalist
+const CONFIDENCE = ["high", "medium", "low"] as const;
+
+// What Gemini is asked for. Best-effort on its side; the Zod schema below is the real gate.
+export const snapJsonSchema = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          quantity: { type: "number" },
+          unit: { type: "string", enum: [...UNITS] },
+          expiry: { type: ["string", "null"] },
+          expiryEstimated: { type: "boolean" },
+          confidence: { type: "string", enum: [...CONFIDENCE] },
+        },
+        required: ["name", "quantity", "unit", "expiry", "expiryEstimated", "confidence"],
+      },
+    },
+  },
+  required: ["items"],
+};
+
+// Past dates are valid here: a printed date is returned as read. An impossible date fails the row;
+// it must never become null, which would mean "No expiry date".
+const rowSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  quantity: z.number().positive().max(1_000_000),
+  unit: z.string().trim().toLowerCase().pipe(z.enum(UNITS)),
+  expiry: z.string().refine((value) => parseIsoDay(value) !== null).nullable(),
+  expiryEstimated: z.boolean(),
+  confidence: z.enum(CONFIDENCE),
+});
+
+const envelopeSchema = z.object({ items: z.array(z.unknown()) });
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    logger.warn("AI reply rejected", { reason: "invalid JSON" });
+    throw new AiError();
+  }
+};
+
+// Validates row by row: bad rows are dropped and counted, never repaired. Only field names are
+// logged, never a row's contents.
+export const parseSnapReply = (text: string): SnapToAddResponse => {
+  const envelope = envelopeSchema.safeParse(parseJson(text));
+  if (!envelope.success) {
+    logger.warn("AI reply rejected", { reason: "no item list" });
+    throw new AiError();
+  }
+
+  const valid: ExtractedItem[] = [];
+  envelope.data.items.forEach((raw, row) => {
+    const result = rowSchema.safeParse(raw);
+    if (!result.success) {
+      const fields = [...new Set(result.error.issues.map((i) => i.path.join(".") || "row"))];
+      logger.warn("AI row skipped", { row, fields });
+      return;
+    }
+    // "No expiry date" is always the AI's judgement, never something read off the packaging.
+    const expiryEstimated = result.data.expiry === null || result.data.expiryEstimated;
+    valid.push({ ...result.data, expiryEstimated });
+  });
+
+  const received = envelope.data.items.length;
+  if (received > 0 && valid.length === 0) {
+    logger.warn("AI reply rejected", { reason: "every row invalid", received });
+    throw new AiError();
+  }
+  const items = valid.slice(0, MAX_EXTRACTED_ITEMS);
+  if (valid.length > items.length) logger.warn("AI rows over the limit", { extra: valid.length - items.length });
+  return { items, skippedCount: received - items.length };
+};
