@@ -9,6 +9,20 @@ export const HOURLY_AI_LIMITS = { user: 10, demo: 5 };
 const keyOf = (req: Request): string =>
   req.user && !req.user.isDemo ? `user:${req.user.id}` : `demo:${ipKeyGenerator(req.ip ?? "")}`;
 
+export const UPLOADS_PER_HOUR = 60;
+
+// Throttles uploads per IP before any file is read, so image processing can't be used to tie up
+// the server. Unlike the AI limits, every request counts, rejected files included.
+export const createUploadLimiter = (limit: number = UPLOADS_PER_HOUR): RequestHandler =>
+  rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit,
+    keyGenerator: (req): string => ipKeyGenerator(req.ip ?? ""),
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { error: "Too many uploads. Please try again later." },
+  });
+
 export type HourlyAiLimiter = {
   limiter: RequestHandler;
   refund: (req: Request) => Promise<void>; // for a request that was counted but never reached the AI

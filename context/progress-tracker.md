@@ -232,6 +232,9 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 - **Expiry may be `null`** for foods that don't meaningfully expire (salt, honey, sugar), matching "No expiry date".
 - **Printed dates are returned as read**, even if today or past: the item is not dropped and the date is not replaced with an estimate. Ambiguous printed dates are read day-first (DD/MM).
 - **Identical products are merged** into one item with the quantities added.
+- **Upload guard:** 60 uploads/hour per IP on AI routes, after `requireAuth` and before the file is read; images over 60 megapixels → 413.
+- **Stalled calls:** one real receipt call hit the 30s limit, then succeeded twice in under 3s (cause unknown). Each attempt now times out at 12s with one retry, 30s total.
+- **Known, left as is (from review):** (a) glove lines on a receipt (`SMILEX GUANT.`) can come back as food with `medium` confidence; the review screen lets the user remove them. (b) A database error while reserving the daily count still uses an hourly slot, although Gemini is never called.
 - **Bad AI rows:** validate row by row; drop invalid rows and report `skippedCount`; never repair a row (an invalid expiry must never become `null`). Max 50 rows, extras counted as skipped. 502 only for invalid JSON, a missing item list, or every row bad. An empty list is a 200 with `skippedCount: 0`. Log the failing field of each skipped row, never its contents.
 - **Response shape:** `{ items: [{ name, quantity, unit, expiry, expiryEstimated, confidence }] }`. Field names match bulk save, which ignores the last two. The AI returns no purchase date.
 - **Gemini API:** Interactions (`client.interactions.create`) with `store: false`, asserted by a test. SDK retries capped at 1. Model name kept in one constant. **Live-tested 2026-12-28:** `gemini-3.5-flash-lite` accepts images with a JSON schema (grocery photo: 3 of 3 foods; junk photo: empty list).

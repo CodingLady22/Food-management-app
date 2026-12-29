@@ -31,19 +31,19 @@ const interaction = await client.interactions.create(
     generation_config: { max_output_tokens: 8192 },
     response_format: { type: "text", mime_type: "application/json", schema },
   },
-  { maxRetries: 1, signal },
+  { maxRetries: 0, signal }, // the single retry is ours, see below
 );
 interaction.output_text; // untrusted: JSON.parse, then Zod
 interaction.usage;       // total_input_tokens, total_output_tokens, total_thought_tokens
 ```
 
-- The SDK's `timeout` option is **per attempt**. The 30s total limit is our own deadline raced against the call.
+- **Timeouts and retry:** each attempt gets 12s, with one retry (on timeout, network failure, 408, 429 or 5xx), inside a 30s total. We do this ourselves (`withRetry`) so a stalled call is retried and there are never more than two requests.
 - Errors expose the HTTP status as `status` or `statusCode`. 429 maps to 429, everything else to 502.
 - `GOOGLE_GEMINI_BASE_URL` redirects the SDK, which is handy for testing against a local fake without using quota.
 
 ### Images (`server/src/utils/image.ts`)
 
-`sharp`: rotate upright, fit inside **1568 px** on the long edge without enlarging, re-encode as JPEG (drops EXIF, including location). The real format is checked here; the upload mimetype is only the client's claim. A 211x800 receipt read correctly, but **a full-resolution photo of a long receipt has not been tested yet** — if lines are missed, raise `MAX_IMAGE_EDGE` and record the value here.
+`sharp`: rotate upright, fit inside **1568 px** on the long edge without enlarging, re-encode as JPEG (drops EXIF, including location). Over 60 megapixels is a 413. The real format is checked here; the upload mimetype is only the client's claim. A 211x800 receipt read correctly, but **a full-resolution photo of a long receipt has not been tested yet** — if lines are missed, raise `MAX_IMAGE_EDGE` and record the value here.
 
 ### Rules
 
@@ -85,7 +85,7 @@ export function ensureAuth(req: Request, res: Response, next: NextFunction): voi
 
 ## Multer
 
-`middleware/upload.ts` holds `aiImageUpload`: memory storage (never disk), one file in the `image` field, 10MB, jpeg/png/webp. Missing file 400, too large 413, wrong type 415. Route order for every AI route: `requireAuth → aiImageUpload → readImage → hourly limiter → handler` (which reserves the daily count, then calls the AI). The recipe (Cloudinary) config arrives in feature 11.
+`middleware/upload.ts` holds `aiImageUpload`: memory storage (never disk), one file in the `image` field, 10MB, jpeg/png/webp. Missing file 400, too large 413, wrong type 415. Route order for every AI route: `requireAuth → upload limiter (60/hour per IP) → aiImageUpload → readImage → hourly limiter → handler` (which reserves the daily count, then calls the AI). The recipe (Cloudinary) config arrives in feature 11.
 
 ---
 

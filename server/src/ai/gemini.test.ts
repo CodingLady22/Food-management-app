@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AI_TIMEOUT_MS, generateJson } from "./gemini.js";
+import { AI_ATTEMPT_TIMEOUT_MS, AI_RETRY_DELAY_MS, AI_TIMEOUT_MS, generateJson } from "./gemini.js";
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock("@google/genai", () => ({
@@ -17,22 +17,48 @@ describe("generateJson", () => {
     vi.useRealTimers();
   });
 
-  it("never lets Google store the request, and retries at most once", async () => {
+  it("never lets Google store the request, and leaves retrying to us", async () => {
     create.mockResolvedValue({ output_text: "{}" });
     await expect(generateJson(request)).resolves.toBe("{}");
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ store: false, model: "test-model", automatic_continuation: false }),
-      expect.objectContaining({ maxRetries: 1 }),
+      expect.objectContaining({ maxRetries: 0 }),
     );
   });
 
-  it("gives up after 30 seconds in total", async () => {
+  const stalled = (): Promise<never> => new Promise(() => {});
+  const signalOf = (call: number): AbortSignal => create.mock.calls[call]?.[1].signal;
+
+  it("drops a stalled attempt at 12 seconds and succeeds on the retry", async () => {
     vi.useFakeTimers();
-    create.mockReturnValue(new Promise(() => {}));
+    create.mockImplementationOnce(stalled).mockResolvedValueOnce({ output_text: "{}" });
+    const result = generateJson(request);
+    await vi.advanceTimersByTimeAsync(AI_ATTEMPT_TIMEOUT_MS + AI_RETRY_DELAY_MS);
+    await expect(result).resolves.toBe("{}");
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(signalOf(0).aborted).toBe(true);
+    expect(signalOf(1).aborted).toBe(false);
+  });
+
+  it("gives up after two stalled attempts, inside 30 seconds", async () => {
+    vi.useFakeTimers();
+    create.mockImplementation(stalled);
+    const total = 2 * AI_ATTEMPT_TIMEOUT_MS + AI_RETRY_DELAY_MS;
+    expect(total).toBeLessThanOrEqual(AI_TIMEOUT_MS);
     const result = expect(generateJson(request)).rejects.toMatchObject({ status: 502 });
-    await vi.advanceTimersByTimeAsync(AI_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(total);
     await result;
-    expect(create.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [429, 2],
+    [503, 2],
+    [400, 1],
+  ])("makes the right number of requests for a %i", async (status, requests) => {
+    create.mockRejectedValue({ status });
+    await expect(generateJson(request)).rejects.toThrow();
+    expect(create).toHaveBeenCalledTimes(requests);
   });
 
   it.each([

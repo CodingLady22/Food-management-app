@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 // A fresh app (and so fresh hourly counters) per test. The x-user header stands in for the session.
-const start = async (limits = { user: 2, demo: 1 }) => {
+const start = async (limits = { user: 2, demo: 1 }, uploadsPerHour = 60) => {
   const app = express();
   app.set("trust proxy", 1);
   app.use((req, _res, next) => {
@@ -30,7 +30,7 @@ const start = async (limits = { user: 2, demo: 1 }) => {
     if (id) req.user = { id, userName: id, email: `${id}@x.test`, isDemo: id === "guest" };
     next();
   });
-  app.use("/api/ai", createAiRouter(limits));
+  app.use("/api/ai", createAiRouter(limits, uploadsPerHour));
   app.use(errorHandler);
   const server = app.listen(0);
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/ai/snap-to-add`;
@@ -68,6 +68,25 @@ describe("POST /api/ai/snap-to-add", () => {
     const meta = await sharp(ai.extractItems.mock.calls[0]?.[0] as Buffer).metadata();
     expect(meta).toMatchObject({ format: "jpeg", width: 1568 });
   });
+
+  it("throttles uploads per IP before the file is read, rejected files included", async () => {
+    const { send } = await start({ user: 10, demo: 5 }, 2);
+    expect(await send("ann", Buffer.from("hello"), "text/plain")).toBe(415);
+    expect(await send("bob")).toBe(200);
+    expect(await send("ann", Buffer.from("hello"), "text/plain")).toBe(429); // not 415: never read
+    expect(await send("ann", photo, "image/png", "2.2.2.2")).toBe(200);
+    expect(await send("", photo)).toBe(401); // no session is rejected first
+  });
+
+  it("rejects an image over 60 megapixels with 413, without using AI allowance", async () => {
+    const { send } = await start();
+    const huge = await sharp({ create: { width: 7800, height: 7800, channels: 3, background: "#333" }, limitInputPixels: false })
+      .png()
+      .toBuffer();
+    expect(await send("ann", huge)).toBe(413);
+    expect(daily.reserveDailyAiCall).not.toHaveBeenCalled();
+    expect(ai.extractItems).not.toHaveBeenCalled();
+  }, 30_000);
 
   it("limits a real user per account, whatever their IP", async () => {
     const { send } = await start();

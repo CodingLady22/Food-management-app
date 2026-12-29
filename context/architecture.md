@@ -150,7 +150,7 @@ DELETE /api/notes/:id            → owner-only
 
 ### AI
 ```
-POST   /api/ai/snap-to-add       → multipart image → { items: ExtractedItem[] } (nothing saved yet)
+POST   /api/ai/snap-to-add       → multipart image → { items: ExtractedItem[], skippedCount } (nothing saved yet)
 POST   /api/ai/fridge-chef       → multipart image → { suggestions: RecipeSuggestion[] }
 ```
 
@@ -170,7 +170,8 @@ ai/snapToAdd.ts → Gemini vision call with schema-constrained JSON output
 Zod-validate the AI response → ExtractedItem[]
   { name, quantity, unit, expiry: date | null, expiryEstimated, confidence }
         ↓
-Return to client — NOT saved to DB
+Return { items, skippedCount } to client — NOT saved to DB
+  (skippedCount = rows dropped as unreadable or over the 50-row limit)
         ↓
 Client renders editable preview table → user edits/removes rows → Confirm
         ↓
