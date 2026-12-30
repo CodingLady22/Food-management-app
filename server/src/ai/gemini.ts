@@ -7,6 +7,7 @@ export const MODEL = env.GEMINI_MODEL; // the one place the model name is read
 export const AI_TIMEOUT_MS = 30_000; // total, including the retry
 export const AI_ATTEMPT_TIMEOUT_MS = 12_000; // a stalled attempt is dropped early enough to retry
 export const AI_RETRY_DELAY_MS = 500;
+export const AI_OVERLOADED_DELAY_MS = 1_500; // after a 503, give the model time to recover
 const MAX_ATTEMPTS = 2; // one retry
 const MAX_OUTPUT_TOKENS = 8192;
 
@@ -55,13 +56,15 @@ const describe = (err: unknown): { status: number | undefined; name: string } =>
 const withRetry = async <T>(feature: string, run: (signal: AbortSignal) => Promise<T>): Promise<T> => {
   const deadline = Date.now() + AI_TIMEOUT_MS;
   for (let attempt = 1; ; attempt += 1) {
+    const attemptStarted = Date.now();
     try {
       return await withTimeout(run, Math.min(AI_ATTEMPT_TIMEOUT_MS, deadline - Date.now()));
     } catch (err) {
-      const timeLeft = deadline - Date.now() > AI_RETRY_DELAY_MS;
+      const delay = statusOf(err) === 503 ? AI_OVERLOADED_DELAY_MS : AI_RETRY_DELAY_MS;
+      const timeLeft = deadline - Date.now() > delay;
       if (attempt >= MAX_ATTEMPTS || !timeLeft || !isRetryable(err)) throw err;
-      logger.warn("AI call retrying", { feature, attempt, ...describe(err) });
-      await new Promise((resolve) => setTimeout(resolve, AI_RETRY_DELAY_MS));
+      logger.warn("AI call retrying", { feature, attempt, ms: Date.now() - attemptStarted, ...describe(err) });
+      await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
 };
@@ -78,7 +81,7 @@ export const generateJson = async ({ feature, prompt, image, schema }: JsonReque
           automatic_continuation: false, // one request per call: a cut-off reply is a failure
           input: [
             { type: "text", text: prompt },
-            { type: "image", data: image.toString("base64"), mime_type: "image/jpeg" },
+            { type: "image", data: image.toString("base64"), mime_type: "image/jpeg", resolution: "ultra_high" }, // needed for receipts
           ],
           generation_config: { max_output_tokens: MAX_OUTPUT_TOKENS },
           response_format: { type: "text", mime_type: "application/json", schema },

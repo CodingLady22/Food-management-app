@@ -230,25 +230,32 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 ### 2026-12-28 — Feature 07 decisions (branch `feature/07-snap-to-add-api`)
 
 - **Expiry may be `null`** for foods that don't meaningfully expire (salt, honey, sugar), matching "No expiry date".
-- **Printed dates are returned as read**, even if today or past: the item is not dropped and the date is not replaced with an estimate. Ambiguous printed dates are read day-first (DD/MM).
-- **Identical products are merged** into one item with the quantities added.
+- **Printed dates are returned as read**, even if today or past: the item is not dropped and the date is not replaced with an estimate. Ambiguous printed dates are read day-first (DD/MM). Month and year only means the last day of that month.
+- **Identical products are merged** into one item with the quantities added, keeping the earliest date. **Merging is done on the server** (this replaces the plan's assumption 7, which left it to the prompt): Gemini returns one row per receipt line with its raw `lineText`, and the server merges on that text, then applies the 50 limit. Product photos have no line text, so there the model still counts.
+- **Printed dates are parsed on the server** from raw `printedDate` text, because the model read `09/06/2027` as 6 September despite the day-first rule. Unparseable formats use the model's date.
+- **Image resolution `ultra_high`**, `MAX_IMAGE_EDGE` stays 1568 (see library-docs).
+- **Uploads in progress:** at most 2 per IP and 6 overall, freed when the response closes. An abandoned AI call still finishes (30s at most) without holding a slot.
 - **Upload guard:** 60 uploads/hour per IP on AI routes, after `requireAuth` and before the file is read; images over 60 megapixels → 413.
-- **Stalled calls:** one real receipt call hit the 30s limit, then succeeded twice in under 3s (cause unknown). Each attempt now times out at 12s with one retry, 30s total.
+- **Stalled calls:** one real receipt call hit the 30s limit, then succeeded twice in under 3s (cause unknown). Each attempt now times out at 12s with one retry, 30s total; a 503 waits 1.5s before the retry.
 - **Known, left as is (from review):** (a) glove lines on a receipt (`SMILEX GUANT.`) can come back as food with `medium` confidence; the review screen lets the user remove them. (b) A database error while reserving the daily count still uses an hourly slot, although Gemini is never called.
 - **Bad AI rows:** validate row by row; drop invalid rows and report `skippedCount`; never repair a row (an invalid expiry must never become `null`). Max 50 rows, extras counted as skipped. 502 only for invalid JSON, a missing item list, or every row bad. An empty list is a 200 with `skippedCount: 0`. Log the failing field of each skipped row, never its contents.
 - **Response shape:** `{ items: [{ name, quantity, unit, expiry, expiryEstimated, confidence }] }`. Field names match bulk save, which ignores the last two. The AI returns no purchase date.
-- **Gemini API:** Interactions (`client.interactions.create`) with `store: false`, asserted by a test. SDK retries capped at 1. Model name kept in one constant. **Live-tested 2026-12-28:** `gemini-3.5-flash-lite` accepts images with a JSON schema (grocery photo: 3 of 3 foods; junk photo: empty list).
+- **Gemini API:** Interactions (`client.interactions.create`) with `store: false`, asserted by a test. SDK retries are off (`maxRetries: 0`); the single retry is our own. Model name kept in one constant. **Live-tested 2026-12-28:** `gemini-3.5-flash-lite` accepts images with a JSON schema (grocery photo: 3 of 3 foods; junk photo: empty list).
 - **AI limits** (supersede "10/hr per session"): 10/hr per user account; demo 5/hr per IP; daily caps 50 demo (`AI_DEMO_DAILY_CAP`) and 200 total including demo (`AI_TOTAL_DAILY_CAP`), stored in Mongo (one document per UTC day, atomic increment) so restarts don't reset them. Hourly limits stay in memory. Snap-to-Add and Fridge Chef share them. Only requests that reach Gemini count.
 
 #### Carry-overs for feature 08
 
 - **Show "Estimated" next to expiry dates where `expiryEstimated` is true** (that includes "No expiry date" rows).
 
+- **When the AI is busy** (429 or 502), keep the photo and show "The AI is busy, try again" with a Retry button.
+- **Make quantities easy to spot and edit** on the review screen: receipt quantities are the least reliable field.
+
 - **Flag review rows whose expiry is today or in the past.** Snap-to-Add returns printed dates as read, and `POST /api/items/bulk` rejects them, so the user must fix or remove those rows before confirming.
 
 #### Carry-overs for feature 15
 
 - **Before the public deploy, check whether Gemini's current API terms require the paid tier to serve users in the EEA** (and the UK/Switzerland).
+- **Gemini availability:** on 2026-12-30, 8 of 26 Gemini attempts returned 503. Measure again before deploying, and consider the paid tier or a fallback model.
 
 ---
 

@@ -26,7 +26,7 @@ const interaction = await client.interactions.create(
     automatic_continuation: false, // one request per call
     input: [
       { type: "text", text: prompt },
-      { type: "image", data: base64, mime_type: "image/jpeg" },
+      { type: "image", data: base64, mime_type: "image/jpeg", resolution: "ultra_high" },
     ],
     generation_config: { max_output_tokens: 8192 },
     response_format: { type: "text", mime_type: "application/json", schema },
@@ -37,17 +37,20 @@ interaction.output_text; // untrusted: JSON.parse, then Zod
 interaction.usage;       // total_input_tokens, total_output_tokens, total_thought_tokens
 ```
 
-- **Timeouts and retry:** each attempt gets 12s, with one retry (on timeout, network failure, 408, 429 or 5xx), inside a 30s total. We do this ourselves (`withRetry`) so a stalled call is retried and there are never more than two requests. A retried upload still counts once against the hourly limits and daily caps, so Gemini requests can be up to twice the counted uploads.
+- **Timeouts and retry:** each attempt gets 12s, with one retry (on timeout, network failure, 408, 429 or 5xx), inside a 30s total. A 503 waits 1.5s before the retry (0.5s otherwise). We do this ourselves (`withRetry`) so a stalled call is retried and there are never more than two requests. A retried upload still counts once against the hourly limits and daily caps, so Gemini requests can be up to twice the counted uploads.
 - Errors expose the HTTP status as `status` or `statusCode`. 429 maps to 429, everything else to 502.
 - `GOOGLE_GEMINI_BASE_URL` redirects the SDK, which is handy for testing against a local fake without using quota.
 
 ### Images (`server/src/utils/image.ts`)
 
-`sharp`: rotate upright, fit inside **1568 px** on the long edge without enlarging, re-encode as JPEG (drops EXIF, including location). Over 60 megapixels is a 413. The real format is checked here; the upload mimetype is only the client's claim. A 211x800 receipt read correctly, but **a full-resolution photo of a long receipt has not been tested yet** — if lines are missed, raise `MAX_IMAGE_EDGE` and record the value here.
+`sharp`: rotate upright, fit inside **1568 px** on the long edge without enlarging, re-encode as JPEG (drops EXIF, including location). Over 60 megapixels is a 413. The real format is checked here; the upload mimetype is only the client's claim. 
+**Receipts need `resolution: "ultra_high"`.** Tested on a full-resolution long receipt: with the default resolution, products were missed or misread (water, plates, liqueur names); with `ultra_high` at 1568 px all 23 food products were found. A larger `MAX_IMAGE_EDGE` alone helped unevenly. `ultra_high` costs about 2,900 input tokens per call instead of 1,600, and successful calls took up to about 10s against the 12s attempt limit.
 
 ### Rules
 
 - Always include today's date in prompts (the model can't know it)
+- **Printed dates:** ask for the raw text (`printedDate`) and parse it on the server (`ai/printedDate.ts`), day first; month and year only means the last day of that month. The model read `09/06/2027` as 6 September even when told "day first". Text the parser can't read (month names, no year) falls back to the model's `expiry`
+- **Receipts:** the model returns one row per line with its raw text (`lineText`) and never merges; `ai/snapReply.ts` merges rows with the same text (sum quantities, earliest date, lower confidence) and applies the 50-item limit afterwards. Raw text fields never reach the API response
 - AI replies are validated row by row (`ai/snapReply.ts`): bad rows are dropped and counted, never repaired
 - Log token usage and duration after every call; never log image data or reply contents
 - The model id comes from `GEMINI_MODEL`, never hardcoded in service code

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AI_ATTEMPT_TIMEOUT_MS, AI_RETRY_DELAY_MS, AI_TIMEOUT_MS, generateJson } from "./gemini.js";
+import { AI_ATTEMPT_TIMEOUT_MS, AI_OVERLOADED_DELAY_MS, AI_RETRY_DELAY_MS, AI_TIMEOUT_MS, generateJson } from "./gemini.js";
 
 const create = vi.hoisted(() => vi.fn());
 vi.mock("@google/genai", () => ({
@@ -24,6 +24,24 @@ describe("generateJson", () => {
       expect.objectContaining({ store: false, model: "test-model", automatic_continuation: false }),
       expect.objectContaining({ maxRetries: 0 }),
     );
+  });
+
+  it("sends the image at the highest resolution", async () => {
+    create.mockResolvedValue({ output_text: "{}" });
+    await generateJson(request);
+    expect(create.mock.calls[0]?.[0].input[1]).toMatchObject({ type: "image", resolution: "ultra_high" });
+  });
+
+  it("waits longer before retrying a 503", async () => {
+    vi.useFakeTimers();
+    create.mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce({ output_text: "{}" });
+    const result = generateJson(request);
+    await vi.advanceTimersByTimeAsync(AI_OVERLOADED_DELAY_MS - 1);
+    expect(create).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(result).resolves.toBe("{}");
+    expect(AI_OVERLOADED_DELAY_MS).toBeGreaterThanOrEqual(1_000);
+    expect(2 * AI_ATTEMPT_TIMEOUT_MS + AI_OVERLOADED_DELAY_MS).toBeLessThanOrEqual(AI_TIMEOUT_MS);
   });
 
   const stalled = (): Promise<never> => new Promise(() => {});
@@ -56,8 +74,11 @@ describe("generateJson", () => {
     [503, 2],
     [400, 1],
   ])("makes the right number of requests for a %i", async (status, requests) => {
+    vi.useFakeTimers();
     create.mockRejectedValue({ status });
-    await expect(generateJson(request)).rejects.toThrow();
+    const result = expect(generateJson(request)).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(AI_OVERLOADED_DELAY_MS);
+    await result;
     expect(create).toHaveBeenCalledTimes(requests);
   });
 
