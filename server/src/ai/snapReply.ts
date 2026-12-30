@@ -68,6 +68,13 @@ const toItem = ({ lineText: _lineText, printedDate, ...item }: Row): ExtractedIt
   return { ...item, expiryEstimated: item.expiry === null || item.expiryEstimated };
 };
 
+// Rows are the same item only if the receipt line, the name and the unit all match: a generic line
+// such as a department name can cover different products, and 600 g can't be added to 0.4 kg.
+const mergeKey = ({ lineText, name, unit }: Row): string | null => {
+  const line = lineText?.replace(/\s+/g, " ").trim().toUpperCase();
+  return line ? JSON.stringify([line, name.toUpperCase(), unit]) : null;
+};
+
 // Repeats of a line add up, keep the earliest date and the lower confidence.
 const merge = (first: ExtractedItem, next: ExtractedItem): ExtractedItem => {
   const earlier = next.expiry !== null && (first.expiry === null || next.expiry < first.expiry) ? next : first;
@@ -90,7 +97,7 @@ export const parseSnapReply = (text: string): SnapToAddResponse => {
     throw new AiError();
   }
 
-  // Rows with the same receipt line become one item. Rows without one are never merged.
+  // Repeated receipt lines become one item. Rows without line text are never merged.
   const merged = new Map<string | number, ExtractedItem>();
   let invalid = 0;
   envelope.data.items.forEach((raw, row) => {
@@ -101,7 +108,7 @@ export const parseSnapReply = (text: string): SnapToAddResponse => {
       invalid += 1;
       return;
     }
-    const key = result.data.lineText?.replace(/\s+/g, " ").trim().toUpperCase() || row;
+    const key = mergeKey(result.data) ?? row;
     const item = toItem(result.data);
     const first = merged.get(key);
     merged.set(key, first ? merge(first, item) : item);

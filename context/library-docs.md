@@ -49,8 +49,8 @@ interaction.usage;       // total_input_tokens, total_output_tokens, total_thoug
 ### Rules
 
 - Always include today's date in prompts (the model can't know it)
-- **Printed dates:** ask for the raw text (`printedDate`) and parse it on the server (`ai/printedDate.ts`), day first; month and year only means the last day of that month. The model read `09/06/2027` as 6 September even when told "day first". Text the parser can't read (month names, no year) falls back to the model's `expiry`
-- **Receipts:** the model returns one row per line with its raw text (`lineText`) and never merges; `ai/snapReply.ts` merges rows with the same text (sum quantities, earliest date, lower confidence) and applies the 50-item limit afterwards. Raw text fields never reach the API response
+- **Printed dates:** ask for the raw text (`printedDate`) and parse it on the server (`ai/printedDate.ts`), day first; month and year only means the last day of that month; several dates mean the latest; space-separated dates need a four-digit year. The model read `09/06/2027` as 6 September even when told "day first". Text the parser can't read (month names, no year) falls back to the model's `expiry`
+- **Receipts:** the model returns one row per line with its raw text (`lineText`) and never merges; `ai/snapReply.ts` merges rows with the same text, name and unit (sum quantities, earliest date, lower confidence) and applies the 50-item limit afterwards. Raw text fields never reach the API response
 - AI replies are validated row by row (`ai/snapReply.ts`): bad rows are dropped and counted, never repaired
 - Log token usage and duration after every call; never log image data or reply contents
 - The model id comes from `GEMINI_MODEL`, never hardcoded in service code

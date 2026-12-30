@@ -88,6 +88,11 @@ describe("parseSnapReply", () => {
     expect(result.skippedCount).toBe(0);
   });
 
+  it.each([{ name: "Lettuce" }, { unit: "g" }])("keeps rows with the same line text apart when %j differs", (other) => {
+    const result = parseSnapReply(reply(line("ORTOFRUTTA"), line("ORTOFRUTTA", other)));
+    expect(result.items).toHaveLength(2);
+  });
+
   it("never merges rows without line text", () => {
     expect(parseSnapReply(reply(row, row)).items).toHaveLength(2);
   });

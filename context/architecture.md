@@ -170,7 +170,7 @@ ai/snapToAdd.ts → Gemini vision call with schema-constrained JSON output
 Zod-validate the AI response → ExtractedItem[]
   { name, quantity, unit, expiry: date | null, expiryEstimated, confidence }
   (plus internal lineText and printedDate: the server parses printed dates day first
-   and merges identical receipt lines; neither field is returned)
+   and merges receipt lines with the same text, name and unit; neither field is returned)
         ↓
 Return { items, skippedCount } to client — NOT saved to DB
   (skippedCount = rows dropped as unreadable, plus items over the 50 limit after merging)

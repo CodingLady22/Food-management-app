@@ -15,11 +15,14 @@ describe("parsePrintedDate", () => {
     ["02.2028", "2028-02-29"],
     ["12/2027", "2027-12-31"],
     ["prod. 09/06/2026 scad. 09/06/2027", "2027-06-09"],
+    ["prod. 09/06/2026 scad. 06/2027", "2027-06-30"],
+    ["L12.05.10 03/2027", "2027-03-31"],
+    ["09 06 2027", "2027-06-09"],
   ])("reads %j as %s", (text, expected) => {
     expect(parsePrintedDate(text)).toBe(expected);
   });
 
-  it.each(["12 MAR 2027", "giugno 2027", "05/03", "13/2027", "30/02/2027", "03/22/2027", "L26160A003", ""])(
+  it.each(["12 MAR 2027", "giugno 2027", "05/03", "13/2027", "30/02/2027", "03/22/2027", "09 06 27", "L26160A003", ""])(
     "leaves %j to the model",
     (text) => {
       expect(parsePrintedDate(text)).toBeNull();

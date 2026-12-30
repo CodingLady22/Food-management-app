@@ -5,6 +5,8 @@ import { parseIsoDay, toIsoDay } from "../utils/dates.js";
 // and the caller keeps the model's own date.
 const SEPARATOR = String.raw`\s*[\/.\-]\s*`;
 const DAY_MONTH_YEAR = new RegExp(String.raw`(?<!\d)(\d{1,2})${SEPARATOR}(\d{1,2})${SEPARATOR}(\d{4}|\d{2})(?!\d)`, "g");
+// Spaces alone only count with a four-digit year, so lot numbers are less likely to look like dates.
+const SPACED_DAY_MONTH_YEAR = /(?<!\d)(\d{1,2})\s+(\d{1,2})\s+(\d{4})(?!\d)/g;
 const YEAR_MONTH_DAY = new RegExp(String.raw`(?<!\d)(\d{4})${SEPARATOR}(\d{1,2})${SEPARATOR}(\d{1,2})(?!\d)`, "g");
 const MONTH_YEAR = new RegExp(String.raw`(?<![\d\/.\-])(\d{1,2})${SEPARATOR}(\d{4})(?!\d)`, "g");
 
@@ -19,14 +21,17 @@ const lastDayOfMonth = (year: number, month: number): string | null =>
 const fullYear = (year: string): number => (year.length === 2 ? 2000 + Number(year) : Number(year));
 
 export const parsePrintedDate = (text: string): string | null => {
-  let found = [
-    ...[...text.matchAll(DAY_MONTH_YEAR)].map(([, d, m, y = ""]) => isoDay(fullYear(y), Number(m), Number(d))),
+  const dayFirst = (pattern: RegExp) =>
+    [...text.matchAll(pattern)].map(([, d, m, y = ""]) => isoDay(fullYear(y), Number(m), Number(d)));
+  const found = [
+    ...dayFirst(DAY_MONTH_YEAR),
+    ...dayFirst(SPACED_DAY_MONTH_YEAR),
     ...[...text.matchAll(YEAR_MONTH_DAY)].map(([, y, m, d]) => isoDay(Number(y), Number(m), Number(d))),
   ];
-  // Month and year only, and only if there is no full date: it means the end of that month.
-  if (found.length === 0) {
-    found = [...text.matchAll(MONTH_YEAR)].map(([, m, y]) => lastDayOfMonth(Number(y), Number(m)));
-  }
+  // Month and year only means the end of that month. Full dates are removed first, so the tail of
+  // "09 / 06 / 2027" is not read as June 2027.
+  const rest = [DAY_MONTH_YEAR, SPACED_DAY_MONTH_YEAR, YEAR_MONTH_DAY].reduce((left, full) => left.replace(full, "|"), text);
+  found.push(...[...rest.matchAll(MONTH_YEAR)].map(([, m, y]) => lastDayOfMonth(Number(y), Number(m))));
   // With several dates (production and best-before), the latest is the best-before.
   return found.filter((day): day is string => day !== null).sort().at(-1) ?? null;
 };

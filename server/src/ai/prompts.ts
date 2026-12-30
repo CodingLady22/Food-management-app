@@ -17,11 +17,11 @@ Quantity and unit: what someone would count on a shelf.
 - Use g, kg, ml or l only for loose food sold by weight or volume, such as 0.6 kg of bananas on a receipt.
 - On a receipt, return one row for every food or drink line, in order. Never merge or add up repeated lines: two identical lines are two rows.
 - A line such as "6 X 0,40" is not a product. It gives the quantity (6) and unit price of the product on the line directly below it.
-- In a photo of products (not a receipt), return one row per different product, with the number of identical ones as its quantity. If their printed dates differ, use the earliest.
+- In a photo of products (not a receipt), return one row per different product, with the number of identical ones as its quantity. If their printed dates differ, use only the earliest one, in both printedDate and expiry.
 - On receipts, a column of tax rates (VAT / IVA, such as 4, 5, 10, 22) is NOT a quantity. Without a stated quantity, a line has quantity 1.
 
 Line text ("lineText"):
-- On a receipt, the line's product description copied exactly as printed, without the tax rate or price. Identical lines must have identical lineText.
+- On a receipt, the line's product description copied exactly as printed, without the tax rate or price. Identical lines must have identical lineText, name and unit.
 - In a photo of products, null.
 
 Printed date ("printedDate"):
