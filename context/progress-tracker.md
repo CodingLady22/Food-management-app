@@ -259,6 +259,10 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 - **Before the public deploy, check whether Gemini's current API terms require the paid tier to serve users in the EEA** (and the UK/Switzerland).
 - **Gemini availability:** on 2026-12-30, 8 of 26 Gemini attempts returned 503. Measure again before deploying, and consider the paid tier or a fallback model.
 - **Receipt timing margin:** successful receipt calls took up to about 10s against the 12s attempt limit, and in the reverted quantity-row experiment (longer output) 2 attempts hit the limit. Measure long receipts again before deploying.
+- **Very long receipts are untested.** Output is capped at 8192 tokens; by estimate a receipt with around 90 or more food lines would be cut off and return 502. Measure along with the timing.
+- **Open review nits (2026-12-30):** merged weights are not rounded (0.6 + 0.7 gives 1.2999999999999998); a row is dropped if `lineText` or `printedDate` is over 200 characters, although neither is returned.
+- **Not tried on a photo:** identical products with different dates (the prompt asks for the earliest).
+- **Mongoose 9.13.4 to 9.13.5** for GHSA-5cx5-32j5-vrmm. The app was not exposed: it never passes request data as query or aggregate options.
 
 ---
 
