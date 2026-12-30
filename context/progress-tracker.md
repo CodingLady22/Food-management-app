@@ -6,9 +6,9 @@ Update this file after every completed feature. Any AI agent reading this should
 
 ## Current Status
 
-**Phase:** 2 — Inventory
-**Last completed:** 06 Dashboard UI
-**Next:** 07 Snap-to-Add API (verify the Gemini call shape against the installed `@google/genai` types first; keep its unit enum in sync with the client datalist)
+**Phase:** 3 — AI Features
+**Last completed:** 07 Snap-to-Add API
+**Next:** 08 Snap-to-Add UI (read its carry-overs under the 2026-12-28 decisions)
 
 ---
 
@@ -28,7 +28,7 @@ Update this file after every completed feature. Any AI agent reading this should
 
 ### Phase 3 — AI Features
 
-- [ ] 07 Snap-to-Add API
+- [x] 07 Snap-to-Add API
 - [ ] 08 Snap-to-Add UI
 - [ ] 09 Fridge Chef API
 - [ ] 10 Fridge Chef UI
@@ -241,6 +241,8 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 - **Bad AI rows:** validate row by row; drop invalid rows and report `skippedCount`; never repair a row (an invalid expiry must never become `null`). Max 50 rows, extras counted as skipped. 502 only for invalid JSON, a missing item list, or every row bad. An empty list is a 200 with `skippedCount: 0`. Log the failing field of each skipped row, never its contents.
 - **Response shape:** `{ items: [{ name, quantity, unit, expiry, expiryEstimated, confidence }] }`. Field names match bulk save, which ignores the last two. The AI returns no purchase date.
 - **Gemini API:** Interactions (`client.interactions.create`) with `store: false`, asserted by a test. SDK retries are off (`maxRetries: 0`); the single retry is our own. Model name kept in one constant. **Live-tested 2026-12-28:** `gemini-3.5-flash-lite` accepts images with a JSON schema (grocery photo: 3 of 3 foods; junk photo: empty list).
+- **Known limit: receipt quantity lines are not applied.** On the test receipt, `6 X 0,40` above the water line comes back as 1 water (0 of 5 returned results, 2026-12-30). The prompt rule for it has no effect. Also tried once and reverted: returning quantity lines as their own rows and matching them on price on the server (0 of 5 again; cause not investigated). Users correct it on the review screen.
+- **Real-photo results (2026-12-30):** printed dates and salt right in every returned result; no non-food items in the returned results for the committed code; Socado Assortite = 3 in 4 of 5 runs. Model output varies between runs.
 - **AI limits** (supersede "10/hr per session"): 10/hr per user account; demo 5/hr per IP; daily caps 50 demo (`AI_DEMO_DAILY_CAP`) and 200 total including demo (`AI_TOTAL_DAILY_CAP`), stored in Mongo (one document per UTC day, atomic increment) so restarts don't reset them. Hourly limits stay in memory. Snap-to-Add and Fridge Chef share them. Only requests that reach Gemini count.
 
 #### Carry-overs for feature 08
@@ -256,6 +258,7 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 
 - **Before the public deploy, check whether Gemini's current API terms require the paid tier to serve users in the EEA** (and the UK/Switzerland).
 - **Gemini availability:** on 2026-12-30, 8 of 26 Gemini attempts returned 503. Measure again before deploying, and consider the paid tier or a fallback model.
+- **Receipt timing margin:** successful receipt calls took up to about 10s against the 12s attempt limit, and in the reverted quantity-row experiment (longer output) 2 attempts hit the limit. Measure long receipts again before deploying.
 
 ---
 
