@@ -37,7 +37,7 @@ interaction.output_text; // untrusted: JSON.parse, then Zod
 interaction.usage;       // total_input_tokens, total_output_tokens, total_thought_tokens
 ```
 
-- **Timeouts and retry:** each attempt gets 12s, with one retry (on timeout, network failure, 408, 429 or 5xx), inside a 30s total. We do this ourselves (`withRetry`) so a stalled call is retried and there are never more than two requests.
+- **Timeouts and retry:** each attempt gets 12s, with one retry (on timeout, network failure, 408, 429 or 5xx), inside a 30s total. We do this ourselves (`withRetry`) so a stalled call is retried and there are never more than two requests. A retried upload still counts once against the hourly limits and daily caps, so Gemini requests can be up to twice the counted uploads.
 - Errors expose the HTTP status as `status` or `statusCode`. 429 maps to 429, everything else to 502.
 - `GOOGLE_GEMINI_BASE_URL` redirects the SDK, which is handy for testing against a local fake without using quota.
 
@@ -85,7 +85,7 @@ export function ensureAuth(req: Request, res: Response, next: NextFunction): voi
 
 ## Multer
 
-`middleware/upload.ts` holds `aiImageUpload`: memory storage (never disk), one file in the `image` field, 10MB, jpeg/png/webp. Missing file 400, too large 413, wrong type 415. Route order for every AI route: `requireAuth → upload limiter (60/hour per IP) → aiImageUpload → readImage → hourly limiter → handler` (which reserves the daily count, then calls the AI). The recipe (Cloudinary) config arrives in feature 11.
+`middleware/upload.ts` holds `aiImageUpload`: memory storage (never disk), one file in the `image` field, 10MB, jpeg/png/webp. Missing file 400, too large 413, wrong type 415. Route order for every AI route: `requireAuth → upload limiter (60/hour per IP) → in-progress limiter (2 per IP, 6 overall; slot freed when the response closes) → aiImageUpload → readImage → hourly limiter → handler` (which reserves the daily count, then calls the AI). The recipe (Cloudinary) config arrives in feature 11.
 
 ---
 

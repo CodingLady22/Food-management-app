@@ -1,4 +1,5 @@
 import express from "express";
+import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import sharp from "sharp";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +22,7 @@ beforeEach(() => {
 });
 
 // A fresh app (and so fresh hourly counters) per test. The x-user header stands in for the session.
-const start = async (limits = { user: 2, demo: 1 }, uploadsPerHour = 60) => {
+const start = async (limits = { user: 2, demo: 1 }, uploadsPerHour = 60, inProgress = { perIp: 2, total: 6 }) => {
   const app = express();
   app.set("trust proxy", 1);
   app.use((req, _res, next) => {
@@ -30,7 +31,7 @@ const start = async (limits = { user: 2, demo: 1 }, uploadsPerHour = 60) => {
     if (id) req.user = { id, userName: id, email: `${id}@x.test`, isDemo: id === "guest" };
     next();
   });
-  app.use("/api/ai", createAiRouter(limits, uploadsPerHour));
+  app.use("/api/ai", createAiRouter(limits, uploadsPerHour, inProgress));
   app.use(errorHandler);
   const server = app.listen(0);
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/ai/snap-to-add`;
@@ -111,5 +112,78 @@ describe("POST /api/ai/snap-to-add", () => {
     expect(await send()).toBe(429);
     expect(ai.extractItems).not.toHaveBeenCalled();
     expect(await send()).toBe(200);
+  });
+
+  // Holds the AI call open so uploads stay in progress until released.
+  const holdAi = () => {
+    const releases: (() => void)[] = [];
+    ai.extractItems.mockImplementation(
+      () => new Promise((resolve) => releases.push(() => resolve({ items: [], skippedCount: 0 }))),
+    );
+    const waitFor = (calls: number) => vi.waitFor(() => expect(releases).toHaveLength(calls));
+    return { releases, waitFor };
+  };
+
+  // Starts an upload and leaves it unfinished, so the test can drop the connection.
+  const openUpload = (url: string) => {
+    const req = request(url, {
+      method: "POST",
+      headers: { "x-user": "ann", "x-forwarded-for": "1.1.1.1", "content-type": "multipart/form-data; boundary=x" },
+    });
+    req.on("error", () => {});
+    req.write('--x\r\nContent-Disposition: form-data; name="image"; filename="a.png"\r\nContent-Type: image/png\r\n\r\nabc');
+    return req;
+  };
+
+  it("answers a malformed multipart body with 400", async () => {
+    const { url } = await start();
+    const headers = { "x-user": "ann", "content-type": "multipart/form-data" }; // no boundary
+    expect((await fetch(url, { method: "POST", headers, body: "junk" })).status).toBe(400);
+  });
+
+  it("caps uploads in progress per IP and overall, and frees the slot on success", async () => {
+    const { send } = await start({ user: 10, demo: 5 }, 60, { perIp: 1, total: 2 });
+    const { releases, waitFor } = holdAi();
+    const first = send("ann", photo, "image/png", "1.1.1.1");
+    await waitFor(1);
+    expect(await send("ann", photo, "image/png", "1.1.1.1")).toBe(429);
+    const second = send("bob", photo, "image/png", "2.2.2.2");
+    await waitFor(2);
+    expect(await send("cat", photo, "image/png", "3.3.3.3")).toBe(503);
+    releases.forEach((release) => release());
+    expect(await Promise.all([first, second])).toEqual([200, 200]);
+    ai.extractItems.mockResolvedValue({ items: [], skippedCount: 0 });
+    expect(await send("ann", photo, "image/png", "1.1.1.1")).toBe(200);
+  });
+
+  it("frees the slot when the upload fails", async () => {
+    const { send } = await start({ user: 10, demo: 5 }, 60, { perIp: 1, total: 1 });
+    expect(await send("ann", Buffer.from("hello"), "text/plain")).toBe(415);
+    expect(await send("ann", Buffer.from("not really a png"))).toBe(400);
+    ai.extractItems.mockRejectedValueOnce(new Error("boom"));
+    expect(await send()).toBe(500);
+    expect(await send()).toBe(200);
+  });
+
+  it("frees the slot when the client disconnects mid-upload", async () => {
+    const { url, send } = await start({ user: 10, demo: 5 }, 60, { perIp: 1, total: 1 });
+    const half = openUpload(url);
+    await vi.waitFor(async () => expect(await send()).toBe(429));
+    half.destroy();
+    await vi.waitFor(async () => expect(await send()).toBe(200));
+  });
+
+  it("frees the slot when the client disconnects while the AI is working", async () => {
+    const { url, send } = await start({ user: 10, demo: 5 }, 60, { perIp: 1, total: 1 });
+    const { releases, waitFor } = holdAi();
+    const abort = new AbortController();
+    const body = new FormData();
+    body.append("image", new Blob([new Uint8Array(photo)], { type: "image/png" }), "photo");
+    const abandoned = fetch(url, { method: "POST", body, headers: { "x-user": "ann" }, signal: abort.signal });
+    await waitFor(1);
+    abort.abort();
+    await expect(abandoned).rejects.toThrow();
+    await vi.waitFor(async () => expect(await send("bob", Buffer.from("x"), "text/plain")).toBe(415));
+    releases.forEach((release) => release());
   });
 });

@@ -23,6 +23,41 @@ export const createUploadLimiter = (limit: number = UPLOADS_PER_HOUR): RequestHa
     message: { error: "Too many uploads. Please try again later." },
   });
 
+export const UPLOADS_IN_PROGRESS = { perIp: 2, total: 6 };
+
+// Bounds the memory held by uploads being handled at the same moment, which the hourly upload
+// limit can't do. A slot is held until the response closes: success, error or client disconnect.
+export const createInFlightLimiter = (limits: typeof UPLOADS_IN_PROGRESS = UPLOADS_IN_PROGRESS): RequestHandler => {
+  const byIp = new Map<string, number>();
+  let total = 0;
+
+  return (req, res, next): void => {
+    // The client may have left during the session lookup: "close" has then already fired.
+    if (res.destroyed || req.socket.destroyed) return;
+
+    const ip = ipKeyGenerator(req.ip ?? "");
+    const mine = byIp.get(ip) ?? 0;
+    if (mine >= limits.perIp) {
+      res.status(429).json({ error: "Too many uploads at once. Please wait for one to finish." });
+      return;
+    }
+    if (total >= limits.total) {
+      res.status(503).json({ error: "The server is busy. Please try again in a moment." });
+      return;
+    }
+
+    byIp.set(ip, mine + 1);
+    total += 1;
+    res.once("close", () => {
+      total -= 1;
+      const left = (byIp.get(ip) ?? 1) - 1;
+      if (left > 0) byIp.set(ip, left);
+      else byIp.delete(ip);
+    });
+    next();
+  };
+};
+
 export type HourlyAiLimiter = {
   limiter: RequestHandler;
   refund: (req: Request) => Promise<void>; // for a request that was counted but never reached the AI

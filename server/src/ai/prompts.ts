@@ -15,11 +15,11 @@ Quantity and unit: what someone would count on a shelf.
 - Packaged food is counted in packages, not by the weight printed on them: two 500 g bags of pasta are quantity 2, unit "pack"; one bag of crisps is 1 "pack"; two cans of fish are 2 "pcs".
 - When the outer packaging says how many separate cans, jars or bottles it holds, count those: one box marked "2 cans of 125 g" is 2 "pcs".
 - Use g, kg, ml or l only for loose food sold by weight or volume, such as 0.6 kg of bananas on a receipt.
-- Merge identical products into one item and add up their quantities.
+- Merge identical products into one item and add up their quantities. If their printed dates differ, keep the earliest date.
 - On receipts, a column of tax rates (VAT / IVA, such as 4, 5, 10, 22) is NOT a quantity. Without a stated quantity, each line is 1; count repeated lines.
 
 Expiry ("expiry", YYYY-MM-DD or null):
-- If a use-by or best-before date is printed and readable, return it exactly as read, even if it is today or past, and set expiryEstimated to false. Read ambiguous dates as day first (DD/MM).
+- If a use-by or best-before date is printed and readable, return it exactly as read, even if it is today or past, and set expiryEstimated to false. Read ambiguous dates as day first (DD/MM). If only a month and year are printed (such as 03/2027), use the last day of that month.
 - Otherwise estimate today plus the typical shelf life of that food, assuming it was just bought, and set expiryEstimated to true. A purchase date on a receipt is not an expiry date.
 - For food that does not meaningfully expire (salt, honey, sugar) use null and set expiryEstimated to true.
 
