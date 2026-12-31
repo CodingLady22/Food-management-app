@@ -6,9 +6,9 @@ Update this file after every completed feature. Any AI agent reading this should
 
 ## Current Status
 
-**Phase:** 2 — Inventory
-**Last completed:** 06 Dashboard UI
-**Next:** 07 Snap-to-Add API (verify the Gemini call shape against the installed `@google/genai` types first; keep its unit enum in sync with the client datalist)
+**Phase:** 3 — AI Features
+**Last completed:** 07 Snap-to-Add API
+**Next:** 08 Snap-to-Add UI (read its carry-overs under the 2026-12-28 decisions)
 
 ---
 
@@ -28,7 +28,7 @@ Update this file after every completed feature. Any AI agent reading this should
 
 ### Phase 3 — AI Features
 
-- [ ] 07 Snap-to-Add API
+- [x] 07 Snap-to-Add API
 - [ ] 08 Snap-to-Add UI
 - [ ] 09 Fridge Chef API
 - [ ] 10 Fridge Chef UI
@@ -226,6 +226,45 @@ These **supersede** the build-plan wording for feature 05 where they differ.
 - **Verified in a real browser** (Playwright + Edge, run from the scratchpad, not added to the repo): 40 checks on the demo user at desktop and 390px width, covering client and server validation, unit lowercasing, no-expiry, edit/cancel/delete flows, Esc on the dialog, expiring count and page, search, pagination, mobile cards and focus, a forced 401 redirect, a 404 on delete, and no stale rows after re-login (confirmed to fail with the cache-clearing line removed). Test data was deleted afterwards; the demo pantry is empty again.
 - **`/code-review` outcome (1 important, 3 nits, all fixed):** the 401 cache leak above; focus landing on the old form on mobile; the edit form flashing empty after save; 404-on-delete not refreshing. 85 server tests, client build clean.
 - **Skills:** they live in the developer's global `~/.claude/skills/`, not in the repo (`AGENTS.md` now points there). `architect` ran at the start of the feature; `imprint` ran after the review fixes and `context/ui-registry.md` now covers the Feature 06 components. The `/code-review` skill stood in for the `review` skill.
+
+### 2026-12-28 — Feature 07 decisions (branch `feature/07-snap-to-add-api`)
+
+- **Expiry may be `null`** for foods that don't meaningfully expire (salt, honey, sugar), matching "No expiry date".
+- **Printed dates are returned as read**, even if today or past: the item is not dropped and the date is not replaced with an estimate. Ambiguous printed dates are read day-first (DD/MM). Month and year only means the last day of that month.
+- **Identical products are merged** into one item with the quantities added, keeping the earliest date. **Merging is done on the server** (this replaces the plan's assumption 7, which left it to the prompt): Gemini returns one row per receipt line with its raw `lineText`, and the server merges rows with the same text, name and unit (a generic line can cover different products, and different units can't be added), then applies the 50 limit. Product photos have no line text, so there the model still counts.
+- **Printed dates are parsed on the server** from raw `printedDate` text, because the model read `09/06/2027` as 6 September despite the day-first rule. Unparseable formats use the model's date.
+- **Image resolution `ultra_high`**, `MAX_IMAGE_EDGE` stays 1568 (see library-docs).
+- **Uploads in progress:** at most 2 per IP and 6 overall, freed when the response closes. An abandoned AI call still finishes (30s at most) without holding a slot.
+- **Upload guard:** 60 uploads/hour per IP on AI routes, after `requireAuth` and before the file is read; images over 60 megapixels → 413.
+- **Stalled calls:** one real receipt call hit the 30s limit, then succeeded twice in under 3s (cause unknown). Each attempt now times out at 12s with one retry, 30s total; a 503 waits 1.5s before the retry.
+- **Known, left as is (from review):** (a) glove lines on a receipt (`SMILEX GUANT.`) can come back as food with `medium` confidence; the review screen lets the user remove them. (b) A database error while reserving the daily count still uses an hourly slot, although Gemini is never called.
+- **Bad AI rows:** validate row by row; drop invalid rows and report `skippedCount`; never repair a row (an invalid expiry must never become `null`). Max 50 rows, extras counted as skipped. 502 only for invalid JSON, a missing item list, or every row bad. An empty list is a 200 with `skippedCount: 0`. Log the failing field of each skipped row, never its contents.
+- **Response shape:** `{ items: [{ name, quantity, unit, expiry, expiryEstimated, confidence }] }`. Field names match bulk save, which ignores the last two. The AI returns no purchase date.
+- **Gemini API:** Interactions (`client.interactions.create`) with `store: false`, asserted by a test. SDK retries are off (`maxRetries: 0`); the single retry is our own. Model name kept in one constant. **Live-tested 2026-12-28:** `gemini-3.5-flash-lite` accepts images with a JSON schema (grocery photo: 3 of 3 foods; junk photo: empty list).
+- **Known limit: receipt quantity lines are not applied.** On the test receipt, `6 X 0,40` above the water line comes back as 1 water (0 of 5 returned results, 2026-12-30). The prompt rule for it has no effect. Also tried once and reverted: returning quantity lines as their own rows and matching them on price on the server (0 of 5 again; cause not investigated). Users correct it on the review screen.
+- **Real-photo results (2026-12-30):** printed dates and salt right in every returned result; no non-food items in the returned results for the committed code; Socado Assortite = 3 in 4 of 5 runs. Model output varies between runs.
+- **AI limits** (supersede "10/hr per session"): 10/hr per user account; demo 5/hr per IP; daily caps 50 demo (`AI_DEMO_DAILY_CAP`) and 200 total including demo (`AI_TOTAL_DAILY_CAP`), stored in Mongo (one document per UTC day, atomic increment) so restarts don't reset them. Hourly limits stay in memory. Snap-to-Add and Fridge Chef share them. Only requests that reach Gemini count.
+
+#### Carry-overs for feature 08
+
+- **Show "Estimated" next to expiry dates where `expiryEstimated` is true** (that includes "No expiry date" rows).
+
+- **When the AI is busy** (429 or 502), keep the photo and show "The AI is busy, try again" with a Retry button.
+- **Make quantities easy to spot and edit** on the review screen: receipt quantities are the least reliable field.
+
+- **Flag review rows whose expiry is today or in the past.** Snap-to-Add returns printed dates as read, and `POST /api/items/bulk` rejects them, so the user must fix or remove those rows before confirming.
+
+#### Carry-overs for feature 15
+
+- **Before the public deploy, check whether Gemini's current API terms require the paid tier to serve users in the EEA** (and the UK/Switzerland).
+- **Gemini availability:** on 2026-12-30, 8 of 26 Gemini attempts returned 503. Measure again before deploying, and consider the paid tier or a fallback model.
+- **Receipt timing margin:** successful receipt calls took up to about 10s against the 12s attempt limit, and in the reverted quantity-row experiment (longer output) 2 attempts hit the limit. Measure long receipts again before deploying.
+- **Very long receipts are untested.** Output is capped at 8192 tokens; by estimate a receipt with around 90 or more food lines would be cut off and return 502. Measure along with the timing.
+- **Open review nits (2026-12-30):** merged weights are not rounded (0.6 + 0.7 gives 1.2999999999999998); a row is dropped if `lineText` or `printedDate` is over 200 characters, although neither is returned.
+- **Not tried on a photo:** identical products with different dates (the prompt asks for the earliest).
+- **Mongoose 9.13.4 to 9.13.5** for GHSA-5cx5-32j5-vrmm. The app was not exposed: it never passes request data as query or aggregate options.
+
+---
 
 ## Notes
 

@@ -1,6 +1,8 @@
 import { Types } from "mongoose";
-import { describe, expect, it } from "vitest";
-import { parseObjectId, toItemDto } from "./items.service.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Item } from "../models/Item.js";
+import { bulkItemsSchema } from "../schemas/items.schemas.js";
+import { createItemsBulk, parseObjectId, toItemDto } from "./items.service.js";
 
 describe("parseObjectId", () => {
   it("accepts a 24-character hex id", () => {
@@ -39,5 +41,24 @@ describe("toItemDto", () => {
 
   it("never exposes the owner", () => {
     expect(toItemDto({ ...base, purchaseDate: null, expiry: null }, now)).not.toHaveProperty("user");
+  });
+});
+
+// Snap-to-Add rows go to bulk save as they are, review-only fields included.
+describe("bulk save of Snap-to-Add rows", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("accepts confidence and expiryEstimated and does not store them", async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const row = { name: "Milk", quantity: 1, unit: "l", expiry: tomorrow, confidence: "high", expiryEstimated: true };
+    const insert = vi.spyOn(Item, "insertMany").mockResolvedValue([]);
+
+    const parsed = bulkItemsSchema.parse({ items: [row] });
+    await createItemsBulk(new Types.ObjectId().toString(), parsed.items);
+
+    const [stored] = insert.mock.calls[0]?.[0] as unknown as Record<string, unknown>[];
+    expect(stored).toMatchObject({ name: "Milk", source: "ai" });
+    expect(stored).not.toHaveProperty("confidence");
+    expect(stored).not.toHaveProperty("expiryEstimated");
   });
 });

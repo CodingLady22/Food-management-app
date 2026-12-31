@@ -150,7 +150,7 @@ DELETE /api/notes/:id            → owner-only
 
 ### AI
 ```
-POST   /api/ai/snap-to-add       → multipart image → { items: ExtractedItem[] } (nothing saved yet)
+POST   /api/ai/snap-to-add       → multipart image → { items: ExtractedItem[], skippedCount } (nothing saved yet)
 POST   /api/ai/fridge-chef       → multipart image → { suggestions: RecipeSuggestion[] }
 ```
 
@@ -168,9 +168,12 @@ POST /api/ai/snap-to-add (Multer memory storage, max 10MB, jpeg/png/webp only)
 ai/snapToAdd.ts → Gemini vision call with schema-constrained JSON output
         ↓
 Zod-validate the AI response → ExtractedItem[]
-  { name, quantity, unit, estimatedExpiryDate, confidence }
+  { name, quantity, unit, expiry: date | null, expiryEstimated, confidence }
+  (plus internal lineText and printedDate: the server parses printed dates day first
+   and merges receipt lines with the same text, name and unit; neither field is returned)
         ↓
-Return to client — NOT saved to DB
+Return { items, skippedCount } to client — NOT saved to DB
+  (skippedCount = rows dropped as unreadable, plus items over the 50 limit after merging)
         ↓
 Client renders editable preview table → user edits/removes rows → Confirm
         ↓

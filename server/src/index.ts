@@ -4,6 +4,7 @@ import { env } from "./config/env.js";
 import { connectDB } from "./config/database.js";
 import { configurePassport } from "./config/passport.js";
 import { createSessionMiddleware } from "./config/session.js";
+import { aiRoutes } from "./routes/ai.routes.js";
 import { authRoutes } from "./routes/auth.routes.js";
 import { healthRoutes } from "./routes/health.routes.js";
 import { itemsRoutes } from "./routes/items.routes.js";
@@ -28,6 +29,7 @@ const start = async (): Promise<void> => {
   app.use("/api", healthRoutes);
   app.use("/api/auth", authRoutes);
   app.use("/api/items", itemsRoutes);
+  app.use("/api/ai", aiRoutes);
   app.use("/api", notFoundHandler);
 
   // Static serving of client/dist + SPA fallback arrive in feature 15; cron in feature 14.

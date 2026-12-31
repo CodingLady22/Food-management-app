@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Daily AI call caps. 0 switches AI off; a blank line in .env means "use the default".
+const dailyCap = (fallback: number) =>
+  z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().int().min(0).default(fallback));
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -11,6 +15,8 @@ const schema = z.object({
     (v) => (v === "" ? undefined : v), // blank line in .env means "use the default"
     z.string().min(1).default("gemini-3.5-flash-lite"),
   ),
+  AI_DEMO_DAILY_CAP: dailyCap(50),
+  AI_TOTAL_DAILY_CAP: dailyCap(200),
   CLOUDINARY_CLOUD_NAME: z.string().min(1),
   CLOUDINARY_API_KEY: z.string().min(1),
   CLOUDINARY_API_SECRET: z.string().min(1),
